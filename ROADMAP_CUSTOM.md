@@ -5,7 +5,7 @@ Base: `storytold/filmcraft`, commit `4ef95a73`. Estados: concluído · em andame
 | Fase | Conteúdo | Estado |
 |---|---|---|
 | 0 | Análise da arquitetura | concluído |
-| 1 | Ambiente, compilação e testes do original | em andamento |
+| 1 | Ambiente, compilação e testes do original | concluído; aguardando o teste do usuário |
 | 2 | Curvas nativas, padrão de keyframe novo, painel Motion, editor de curvas | planejado |
 | 3 | Biblioteca completa de presets, importar/exportar, Motion Blur | planejado |
 | 4 | Motion Tracking 2D: painel, vínculo, confiança, suavização, correção | planejado |
