@@ -199,6 +199,8 @@ pub const UI_COMMANDS: &[UiCommand] = &[
     uic!("mode.import", "Import", [], None),
     uic!("mode.edit", "Edit", [], None),
     uic!("mode.export", "Export", ["File", "Export"], Some("Cmd+M")),
+    #[cfg(not(target_arch = "wasm32"))]
+    uic!("discord.activity", "Discord Activity…", ["Help"], None),
     uic!("help.discord", "Join the ArtCraft Discord…", ["Help"], None),
     uic!("help.website", "ArtCraft Website", ["Help"], None),
     uic!("help.appPage", "FilmCraft on getartcraft.com", ["Help"], None),
@@ -958,6 +960,10 @@ fn route_command(
     // Project's is only for the interface.
     if let Some(r) = crate::panels::save_prompts::route(app, ctx, id, &params, menu) {
         return r;
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    if id == "discord.activity" {
+        return crate::panels::discord_form::open(app, ctx);
     }
     if menu && let Some(r) = crate::panels::ripple_delete::route(app, ctx, id, &params) {
         return r;

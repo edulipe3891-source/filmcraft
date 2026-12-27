@@ -4611,6 +4611,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::presets::commands());
     v.extend(crate::motion::commands());
     v.extend(crate::assistant::commands());
+    v.extend(crate::discord::commands());
     v.extend(crate::export_tools::commands());
     v.extend(crate::transcript::commands());
     v.extend(crate::panels::commands());

@@ -48,6 +48,8 @@ macro_rules! tlf {
 #[cfg(not(target_arch = "wasm32"))]
 pub mod agents;
 pub mod appearance;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod presence;
 // Kept for readers not yet migrated: automation::Registry; remove when they migrate
 pub mod automation;
 pub mod control;
@@ -213,6 +215,9 @@ pub struct FilmcraftApp {
     pub session: Session,
     /// The AI Assistant panel's running parts (PhotoMesa).
     pub assistant: panels::assistant::Assistant,
+    /// The activity on the user's Discord profile (PhotoMesa).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub presence: presence::Presence,
     /// Help's practice script and its private example monitor while Lined Script shows Help (#5364).
     pub(crate) script_practice: Option<panels::script::Practice>,
     /// Commands the framework fired in the last frame, moved in by `framework::before_input` and

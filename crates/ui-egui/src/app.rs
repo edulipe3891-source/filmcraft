@@ -50,6 +50,8 @@ impl FilmcraftApp {
             session,
             script_practice: None,
             assistant: Default::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            presence: Default::default(),
             fired: Vec::new(),
             cut_chords: [false; 2],
             edit_marks: Default::default(),
@@ -387,6 +389,8 @@ impl FilmcraftApp {
         self.frames.pump(std::time::Duration::from_millis(if self.playback.playing { 24 } else { 40 }));
         self.session.poll_persistence();
         crate::panels::assistant::poll(self, ctx);
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::presence::poll(self, ctx);
         panels::trim_monitor::advance_at(self, now);
         if self.session.trim_play.active() {
             ctx.request_repaint();

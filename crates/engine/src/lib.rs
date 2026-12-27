@@ -18,6 +18,7 @@ pub mod clip_ops;
 pub mod color;
 pub mod commands;
 pub mod demo;
+pub mod discord;
 pub mod doc_path;
 pub mod dolby_vision;
 pub mod essential_sound;
@@ -748,6 +749,8 @@ pub struct Session {
     pub motion: motion::MotionLibrary,
     /// The AI assistant's switch and conversation (PhotoMesa).
     pub assistant: assistant::AssistantState,
+    /// The activity on the user's Discord profile (PhotoMesa).
+    pub discord: discord::DiscordState,
     /// User-saved caption track styles, persisted in the data directory.
     pub caption_style_presets: captions::CaptionStyleLibrary,
     /// Caption style copied for use on another track in this session.
@@ -927,6 +930,7 @@ impl Session {
             presets: Default::default(),
             motion: Default::default(),
             assistant: Default::default(),
+            discord: Default::default(),
             caption_style_presets: Default::default(),
             caption_style_clipboard: None,
             export_presets: Default::default(),
@@ -987,6 +991,7 @@ impl Session {
         self.presets.set_dir(&cfg.data_dir);
         self.motion.set_dir(&cfg.data_dir);
         self.assistant.set_dir(&cfg.data_dir);
+        self.discord.set_dir(&cfg.data_dir);
         self.caption_style_presets.set_dir(&cfg.data_dir);
         self.export_presets.set_dir(&cfg.data_dir);
         self.prefs_path = Some(prefs_path);
