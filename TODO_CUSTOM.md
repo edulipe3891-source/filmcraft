@@ -15,6 +15,7 @@
 - [ ] Superfície plana (perspectiva, com Corner Pin).
 - [ ] Recuperar o objeto depois de uma perda longa (hoje: até 7 quadros).
 - [ ] Rodar vários rastreadores com um botão.
+- [ ] Continuar o rastreamento de um pedaço para o seguinte quando a gravação foi cortada.
 
 ## Melhorias possíveis nas fases 2 e 3
 - [ ] Alças do trajeto arrastáveis direto no monitor (hoje: reto, suave, arco e curvatura).

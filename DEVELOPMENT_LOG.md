@@ -41,3 +41,15 @@
 - Exemplo: `../PhotoMesa/Exemplos/Rastreamento.fcproj`. Reproduzido por 4 s: 0 quadros perdidos.
 - Discord: conexão e recusa de um ID inexistente testadas com o Discord real. A exibição no perfil não foi testada: falta o Application ID do usuário.
 - Testes: project 122, edit 105, render 367, engine 1508, todos aprovados. Interface `it`: 958 aprovados e as 5 falhas conhecidas de `transitions_ui`. `--lib` da interface: 371 aprovados e 1 falha (faltava a dica do item de menu do Discord), consertada; depois do conserto foram repetidos os testes de menus, links, tradução, painéis e rastreamento, todos aprovados. Clippy, formatação, `xtask layers` e `xtask assets` sem erros. Não executado: `xtask wasm`.
+
+## 2026-12-27 — Espaço com o cursor no campo de tempo
+- O usuário apertou Espaço e não tocou: o cursor estava no campo de tempo do Programa, o espaço era digitado ali e o campo ficava vermelho. Agora, nos campos de tempo do Programa, da Origem e da linha do tempo, Espaço encerra a digitação (aproveita um tempo válido, descarta o resto) e toca. `app/pointer_space.rs`.
+
+## 2026-12-27 — Rastreador: correções depois do teste do usuário
+- O usuário selecionou um emoji (imagem) e o rastreador mediu o próprio emoji, que não se move. Agora a região vai para o vídeo que está embaixo dela; a imagem selecionada já aparece em "O que vai seguir". Imagem é recusada com explicação.
+- Medido na gravação real dele (jogo, 1080p a 90 quadros/s), numa cópia do projeto: apareceram dois defeitos que o vídeo artificial não mostrava. Perdia o objeto quando um cursor passava na frente por mais de 7 quadros (0,08 s), e pulava para plantas iguais. Agora tolera 0,6 s, compara cores, procura em volta de onde o objeto deveria estar e descarta lugares onde já havia algo igual.
+- Região pequena é medida em resolução maior. Velocidade na gravação real: cerca de 50 quadros/s. Nos vídeos artificiais: erro médio 2,0 e 1,9 px; a placa rápida agora passa por trás de uma parede e é reencontrada (até 14,5 px de erro enquanto está escondida, marcado como duvidoso).
+- O painel não passa mais da borda com nomes longos, e os erros aparecem nele.
+- Limite visto: girassol com ervilhas passando na frente o tempo todo ficou com 86 de 144 quadros duvidosos, até cerca de 20 px fora.
+- Fixture `masks_tests.rs`: a cobertura tinha a mesma estampa do objeto e se repetia a poucos pixels; ganhou estampa própria.
+- Testes: engine 1510, render 369, interface `--lib` 372, aprovados. Interface `it`: 960 aprovados e as 5 falhas conhecidas de `transitions_ui`. Clippy, formatação, `xtask layers` e `xtask assets` sem erros. Não executado: `xtask wasm`.

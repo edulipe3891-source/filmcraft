@@ -42,9 +42,10 @@ struct Press {
 /// The tracker as the monitor shows it this frame.
 #[derive(Clone)]
 pub(crate) struct Scene {
-    /// The clip a new region goes on.
-    clip: u64,
-    /// From clip pixels to the canvas's units.
+    /// From sequence pixels to the canvas's units, in which a new region is drawn: the video it goes on
+    /// is the one under it.
+    canvas: Affine,
+    /// From the tracked clip's pixels to the canvas's units.
     place: Affine,
     region: Option<Region>,
 }
@@ -103,21 +104,21 @@ pub(crate) fn scene(app: &mut FilmcraftApp, ctx: &egui::Context) -> Option<Scene
         app.tracking.tool.press = None;
         return None;
     }
-    let clip = super::tracking::clip(app)?;
     let ph = app.session.playhead();
-    let (_, it) = app.session.active_sequence()?.find_item(clip)?;
-    if ph < it.start || ph >= it.end() {
-        return None;
-    }
+    let seq = app.session.active_sequence()?;
     let par = super::monitor_view::pixel_aspect(app, super::monitor::Which::Program);
     let par = if par.is_finite() && par > 0.0 { par } else { 1.0 };
-    let matrix = Affine::scale(par, 1.0).then_apply(&clip_matrix(&app.session, clip, ph)?);
-    let region = app.session.state.selected_tracker.filter(|s| s.clip == clip).and_then(|sel| {
+    let canvas = Affine::scale(par, 1.0);
+    let found = app.session.state.selected_tracker.and_then(|sel| {
+        let (_, it) = seq.find_item(sel.clip).filter(|(_, it)| ph >= it.start && ph < it.end())?;
+        let place_of = canvas.then_apply(&clip_matrix(&app.session, sel.clip, ph)?);
         let tracker = it.trackers.iter().find(|t| t.id == sel.tracker)?;
         let at = place(&app.session, sel, ph)?;
-        Some(Region { sel, at, size: tracker.size, ellipse: tracker.ellipse, measured: !tracker.samples.is_empty(), route: route(tracker, at.time) })
+        let measured = !tracker.samples.is_empty();
+        Some((place_of, Region { sel, at, size: tracker.size, ellipse: tracker.ellipse, measured, route: route(tracker, at.time) }))
     });
-    let scene = Scene { clip: clip.0, place: matrix, region };
+    let (place, region) = found.map_or((canvas, None), |(p, r)| (p, Some(r)));
+    let scene = Scene { canvas, place, region };
     app.tracking.tool.scene = Some(scene.clone());
     Some(scene)
 }
@@ -160,7 +161,7 @@ impl RegionTool {
     /// The region as the drag in progress leaves it: its place and size.
     fn dragged(&self) -> Option<(Vec2, Vec2)> {
         let (scene, press) = (self.scene.as_ref()?, self.press.filter(|p| p.moved)?);
-        let back = scene.place.inverse()?;
+        let back = if press.grab == Grab::New { scene.canvas } else { scene.place }.inverse()?;
         let (from, to) = (back.apply(vec(press.from)), back.apply(vec(press.to)));
         if press.grab == Grab::New {
             let d = to - from;
@@ -191,9 +192,8 @@ pub(crate) fn tool<'a>(app: &'a mut FilmcraftApp, ui: &egui::Ui, pass: &ToolPass
 /// Runs what the tool asked for.
 pub(crate) fn finish(app: &mut FilmcraftApp) {
     for (command, params) in std::mem::take(&mut app.tracking.tool.run) {
-        if let Err(e) = app.session.execute(command, params) {
-            app.ui.status = e.to_string();
-        }
+        let done = app.session.execute(command, params);
+        super::tracking::say(app, done.err().map(|e| e.to_string()));
     }
 }
 
@@ -221,9 +221,9 @@ impl CanvasTool for RegionTool {
             self.drawing = false;
             // a click, or a drag too small to mean a size, puts one of the usual size there
             let small = dragged.is_none_or(|(_, size)| size.x < 12.0 || size.y < 12.0);
-            let Some(back) = scene.place.inverse() else { return };
+            let Some(back) = scene.canvas.inverse() else { return };
             let c = if small { back.apply(vec(press.from)) } else { dragged.map_or(Vec2::ZERO, |d| d.0) };
-            let mut p = json!({"clip": scene.clip, "center": [c.x, c.y]});
+            let mut p = json!({"space": "sequence", "center": [c.x, c.y]});
             if let Some((_, size)) = dragged.filter(|_| !small) {
                 p["size"] = json!([size.x, size.y]);
             }
@@ -271,6 +271,7 @@ pub(crate) fn paint(scene: &Scene, tool: &RegionTool, cx: &ContentPainterCx<'_>,
     let screen = |p: Vec2| view.to_screen(doc(scene.place.apply(p)));
     let width = cx.stroke_width(StrokeWidth::Medium);
     let new = tool.press.is_some_and(|p| p.grab == Grab::New);
+    let place = if new { &scene.canvas } else { &scene.place };
     let mut out = None;
     if let Some(r) = scene.region.as_ref().filter(|_| !new) {
         for pair in r.route.windows(2) {
@@ -290,12 +291,12 @@ pub(crate) fn paint(scene: &Scene, tool: &RegionTool, cx: &ContentPainterCx<'_>,
         _ => None,
     };
     if let Some((at, size, ellipse)) = drawn {
-        let corners = Region::corners(&scene.place, &at, size).map(|c| view.to_screen(c));
+        let corners = Region::corners(place, &at, size).map(|c| view.to_screen(c));
         if !corners.iter().all(|c| c.is_finite()) {
             return None;
         }
         let ink = if at.confidence < DOUBTFUL { doubt } else { line };
-        let m = scene.place.then_apply(&at.matrix());
+        let m = place.then_apply(&at.matrix());
         let outline: Vec<Pos2> = if ellipse {
             (0..48)
                 .map(|i| f64::from(i) / 48.0 * std::f64::consts::TAU)

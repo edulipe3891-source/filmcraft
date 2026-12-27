@@ -217,7 +217,8 @@ impl filmcraft_media::MediaSource for Moving {
                     let p = filmcraft_geom::Vec2::new(x as f64 + ox, y as f64 + oy);
                     let o = inv.apply(p);
                     acc += if covered && p.y > 40.0 {
-                        texture(p.x + 3000.0, p.y + 40.0)
+                        // of another grain: with the same one it repeats the object's picture a few pixels away
+                        texture(p.y * 1.7 + 3000.0, p.x * 0.6 + 40.0)
                     } else if o.length() < 70.0 {
                         texture(o.x + 200.0, o.y + 300.0)
                     } else {

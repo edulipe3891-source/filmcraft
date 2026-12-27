@@ -1,7 +1,7 @@
 //! Headless UI tests of the Motion Tracking panel: a region is drawn and dragged on the Program
 //! picture, measured, and used from the panel.
 
-use crate::support::{Drive, Launch, builder, demo_session, driver, with_snapshots};
+use crate::support::{Drive, Launch, builder, demo_session, driver, reveal_in_panel, with_snapshots};
 use serde_json::{Value, json};
 
 driver!(Driver);
@@ -72,6 +72,50 @@ fn a_region_is_drawn_moved_and_resized_on_the_picture() {
     d.drag(a, b);
     assert_eq!(d.trackers(), before);
     d.snapshot("tracking_region", None);
+}
+
+/// The way it is used most: an image is selected, and the box is drawn around something in the video under it.
+#[test]
+fn with_an_image_selected_the_box_goes_on_the_video_and_the_image_follows() {
+    use filmcraft_project::{ClipId, ItemKind, Label};
+    let (mut d, clip) = Driver::panel();
+    let image = ClipId(900_000);
+    {
+        let s = &mut d.app().session;
+        let seq = s.state.active_sequence.unwrap();
+        let p = std::sync::Arc::make_mut(&mut s.project);
+        let mut over = p.sequence(seq).unwrap().find_item(ClipId(clip)).unwrap().1.clone();
+        let mut media = p.item(over.item).unwrap().as_media().unwrap().clone();
+        media.info.kind = filmcraft_media::MediaKind::Still;
+        over.id = image;
+        over.name = "an-image-with-a-very-long-name-as-they-come-from-the-internet-in-gentle-yellow-tones.webp".into();
+        over.item = p.add_item("image", Label::Iris, ItemKind::Media(Box::new(media)), None);
+        let q = p.sequence_mut(seq).unwrap();
+        let mut track = q.video_tracks.last().unwrap().clone();
+        track.items = vec![over];
+        track.id = filmcraft_project::TrackId(900_001);
+        q.video_tracks.push(track);
+    }
+    d.exec("timeline.select", json!({"clips": [image.0]}));
+    d.frames(2);
+    d.click("tracking.new");
+    let (a, b) = (d.at(0.4, 0.4), d.at(0.6, 0.6));
+    d.drag(a, b);
+    let t = d.trackers();
+    assert_eq!((t.len(), &t[0]["clip"]), (1, &json!(clip)), "{t:?}");
+    d.exec("tracking.start", json!({"wait": true, "frames": 5}));
+    d.frames(3);
+    // a long name leaves the controls inside the panel
+    let panel = d.element("tracking.new").unwrap()[0] + 1.0;
+    let widest = d.element("tracking.link").expect("the image can follow");
+    let which = d.element("tracking.which").unwrap();
+    assert!(widest[0] < panel && (widest[2] - which[2]).abs() < 1.0, "{widest:?} {which:?}");
+    d.snapshot("tracking_image", None);
+    reveal_in_panel(&mut d, "tracking.apply");
+    d.click("tracking.apply");
+    let q = d.app().session.active_sequence().unwrap();
+    let motion = q.find_item(image).unwrap().1.effect("motion").unwrap();
+    assert!(!motion.param("position").unwrap().keyframes.is_empty(), "the selected image is what follows");
 }
 
 #[test]

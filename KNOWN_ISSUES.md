@@ -21,8 +21,10 @@
 - Excluir e fechar lacuna em um espaço vazio selecionado continua recusando quando outra faixa tem clipe no caminho; a pergunta aparece só para clipes.
 - Rastreamento: segue posição, tamanho e rotação. Perspectiva (tela ou placa girando em profundidade) fica para a fase 5.
 - Rastreamento: precisa de detalhe dentro da região. Parede lisa, céu ou objeto totalmente borrado são recusados. Em movimento muito brusco só a posição é recuperada.
-- Rastreamento: o objeto pode sumir por até 7 quadros; mais que isso, para e avisa. Correção: ir ao quadro, arrastar a região e rastrear de novo.
+- Rastreamento: o objeto pode sumir por até 0,6 s; mais que isso, para e avisa. Enquanto está coberto, a posição é estimada (linha reta) e o quadro fica marcado como duvidoso. Correção: ir ao quadro, arrastar a região e rastrear de novo.
+- Rastreamento em jogos: objetos iguais lado a lado (várias plantas do mesmo tipo) podem confundir quando o objeto fica coberto por muito tempo. A região deve ser desenhada em um quadro em que nada passa na frente do objeto.
+- Cada rastreador vale para um clipe: se a gravação foi cortada em pedaços, cada pedaço precisa do seu.
 - Rastreamento longo quadro a quadro acumula um pequeno desvio; a correção manual resolve.
 - Vincular grava keyframes no lugar dos que a propriedade já tinha, e só no trecho rastreado que está na linha do tempo. Esticar o clipe depois exige vincular (ou esconder) de novo.
-- Só clipes com arquivo de vídeo ou imagem são rastreados; sequências aninhadas, textos e quadros congelados não.
+- Só clipes com arquivo de vídeo são rastreados; imagens (não se movem), sequências aninhadas, textos e quadros congelados não.
 - Discord: a atividade ainda não foi vista funcionando no perfil; falta o Application ID do usuário.

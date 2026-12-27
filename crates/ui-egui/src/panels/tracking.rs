@@ -11,7 +11,7 @@ use craft::ui::display::{Divider, Progress, Shade, Text};
 use craft::ui::form::{FieldDecimals, SliderField, SliderFieldLayout};
 use craft::ui::layout_components::{Row, Stack};
 use craft::ui::pickers::Select;
-use filmcraft_engine::tracking::{Outcome, TrackerSel};
+use filmcraft_engine::tracking::{Outcome, TrackerSel, moves, videos_at};
 use filmcraft_project::{ClipId, TrackMethod, Tracker};
 use serde_json::{Value, json};
 
@@ -24,6 +24,10 @@ pub(crate) struct TrackingUi {
     /// The frame the panel was last shown in.
     pub(crate) seen: Option<u64>,
     link: Option<Link>,
+    /// The selection `link` was chosen under: picking something else in the timeline proposes that.
+    picked: Vec<ClipId>,
+    /// Why the last thing asked for was not done.
+    note: Option<String>,
     scale: bool,
     rotation: bool,
     blur: bool,
@@ -32,7 +36,7 @@ pub(crate) struct TrackingUi {
 
 impl Default for TrackingUi {
     fn default() -> Self {
-        Self { tool: RegionTool::default(), seen: None, link: None, scale: false, rotation: false, blur: false, amount: 50.0 }
+        Self { tool: RegionTool::default(), seen: None, link: None, picked: Vec::new(), note: None, scale: false, rotation: false, blur: false, amount: 50.0 }
     }
 }
 
@@ -43,14 +47,34 @@ struct Link {
     mask: Option<(usize, usize)>,
 }
 
-/// The video clip the panel works on: the first one selected, else the one of the tracker in use.
-pub(crate) fn clip(app: &FilmcraftApp) -> Option<ClipId> {
-    let seq = app.session.active_sequence()?;
-    let video = |c: &ClipId| seq.video_tracks.iter().any(|t| t.items.iter().any(|i| i.id == *c));
-    let chosen = app.session.state.selected_tracker.map(|t| t.clip).filter(video);
-    let selection = &app.session.state.selection;
-    // selecting the clip to link must not leave the tracker behind
-    chosen.or_else(|| selection.iter().copied().find(video))
+/// Shows why something was not done, in the panel and in the status bar; `None` when it was.
+pub(crate) fn say(app: &mut FilmcraftApp, problem: Option<String>) {
+    if let Some(e) = &problem {
+        app.ui.status.clone_from(e);
+    }
+    app.tracking.note = problem;
+}
+
+/// A clip's name, cut so that what comes after it still shows.
+fn short(name: &str) -> String {
+    const MOST: usize = 26;
+    if name.chars().count() <= MOST { name.to_owned() } else { name.chars().take(MOST - 1).chain(['…']).collect() }
+}
+
+/// Every tracker of the sequence and what to call it, the ones at the playhead first.
+fn trackers(app: &FilmcraftApp) -> Vec<(TrackerSel, String)> {
+    let Some(seq) = app.session.active_sequence() else { return Vec::new() };
+    let ph = app.session.playhead();
+    let mut out: Vec<(bool, TrackerSel, String)> = Vec::new();
+    for it in seq.video_tracks.iter().flat_map(|t| &t.items) {
+        let s = (it.start.0 / filmcraft_time::TICKS_PER_SECOND).max(0);
+        for t in &it.trackers {
+            let name = format!("{} · {}:{:02} · {}", t.name, s / 60, s % 60, short(&it.name));
+            out.push((ph < it.start || ph >= it.end(), TrackerSel { clip: it.id, tracker: t.id }, name));
+        }
+    }
+    out.sort_by_key(|(away, ..)| *away);
+    out.into_iter().map(|(_, sel, name)| (sel, name)).collect()
 }
 
 /// The clips and masks that are in the timeline at the same time as `clip`.
@@ -61,12 +85,15 @@ fn links(app: &FilmcraftApp, clip: ClipId) -> Vec<(Link, String)> {
     for (n, track) in seq.video_tracks.iter().enumerate() {
         for it in track.items.iter().filter(|i| i.start < tracked.end() && i.end() > tracked.start) {
             if it.id != clip {
-                out.push((Link { clip: it.id.0, mask: None }, format!("V{} · {}", n + 1, it.name)));
+                out.push((Link { clip: it.id.0, mask: None }, format!("V{} · {}", n + 1, short(&it.name))));
             }
             for (e, effect) in it.effects.iter().enumerate() {
                 for (m, mask) in effect.masks.iter().enumerate() {
                     let name = effect.def().map_or(effect.effect.as_str(), |d| d.name);
-                    out.push((Link { clip: it.id.0, mask: Some((e, m)) }, format!("V{} · {} · {} · {}", n + 1, it.name, crate::i18n::t(name), mask.name)));
+                    out.push((
+                        Link { clip: it.id.0, mask: Some((e, m)) },
+                        format!("V{} · {} · {} · {}", n + 1, short(&it.name), crate::i18n::t(name), mask.name),
+                    ));
                 }
             }
         }
@@ -107,6 +134,10 @@ fn outcome(o: &Outcome) -> String {
     match o {
         Outcome::Tracked(n) => tlf!("Tracked {n} frame(s).", n = n).to_string(),
         Outcome::Stopped(n) => tlf!("Stopped after {n} frame(s).", n = n).to_string(),
+        Outcome::Lost(0, why) => {
+            tlf!("Could not follow it: {why}. Draw the box a little larger, around something with edges or colours of its own.", why = crate::i18n::t(why))
+                .to_string()
+        }
         Outcome::Lost(n, why) => {
             tlf!("Lost after {n} frame(s): {why}. Go to the last frame, drag the region onto the object and track again.", n = n, why = crate::i18n::t(why))
                 .to_string()
@@ -120,48 +151,57 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     ui.ctx().allow_widget_id_changes_in(ui.max_rect().expand(40.0));
     let mut run: Vec<(&'static str, Value)> = Vec::new();
     let mut smoothing = Vec::new();
-    let clip = clip(app);
+    if app.tracking.picked != app.session.state.selection {
+        app.tracking.picked.clone_from(&app.session.state.selection);
+        app.tracking.link = None;
+    }
     Stack::new().fill().pad(Pad::Regular).gap(Gap::Item).scroll(Scroll::vertical()).show(ui, |ui, _| {
-        let Some(clip) = clip else {
-            Text::new(tl!("Select a video clip in the timeline to track something in it.")).shade(Shade::Muted).automation_key("tracking.target").show(ui);
-            return;
-        };
-        let Some(item) = app.session.active_sequence().and_then(|q| q.find_item(clip)).map(|(_, it)| it) else { return };
         let ph = app.session.playhead();
-        let on_clip = ph >= item.start && ph < item.end();
-        Text::new(tlf!("Clip: {name}", name = item.name)).shade(Shade::Muted).automation_key("tracking.target").show(ui);
-        let video = |c: ClipId| app.session.active_sequence().is_some_and(|q| q.video_tracks.iter().any(|t| t.items.iter().any(|i| i.id == c)));
-        let other = app.session.state.selection.iter().copied().find(|c| *c != clip && video(*c));
-        let ids: Vec<(u64, String)> = item.trackers.iter().map(|t| (t.id, t.name.clone())).collect();
-        let sel = app.session.state.selected_tracker.filter(|t| t.clip == clip);
-        let tracker: Option<Tracker> = sel.and_then(|s| item.trackers.iter().find(|t| t.id == s.tracker)).cloned();
-        Row::new().wrap(true).show(ui, |ui, _| {
-            if button(ui, "new", tl!("New Tracker"), on_clip) {
-                app.tracking.tool.drawing = !app.tracking.tool.drawing;
-            }
-            if let Some(other) = other
-                && button(ui, "otherClip", tl!("Track the Selected Clip"), true)
-            {
-                run.push(("tracking.select", json!({"none": true})));
-                run.push(("timeline.select", json!({"clips": [other.0]})));
-            }
-        });
+        let some_video = videos_at(&app.session, ph).next().is_some();
+        if button(ui, "new", tl!("New Tracker"), some_video || app.tracking.tool.drawing) {
+            app.tracking.tool.drawing = !app.tracking.tool.drawing;
+            app.tracking.note = None;
+        }
+        let list = trackers(app);
+        let sel = app.session.state.selected_tracker.filter(|s| list.iter().any(|(x, _)| x == s));
         if app.tracking.tool.drawing {
             Text::new(tl!("Drag a box around the object on the Program monitor, or click on it.")).automation_key("tracking.hint").show(ui);
-        } else if !on_clip {
-            Text::new(tl!("Put the playhead on the clip to see and move the region.")).shade(Shade::Faint).show(ui);
-        } else if ids.is_empty() {
-            Text::new(tl!("Click New Tracker, then draw a box around what you want to follow.")).shade(Shade::Faint).automation_key("tracking.hint").show(ui);
+        } else if !some_video {
+            Text::new(tl!("Put the playhead on a video to track something in it.")).shade(Shade::Muted).automation_key("tracking.hint").show(ui);
+        } else if list.is_empty() {
+            Text::new(tl!("Click New Tracker, then draw a box on the picture around what you want to follow. It is measured in the video, whatever is selected: select the image or text that is going to follow it."))
+                .shade(Shade::Muted)
+                .automation_key("tracking.hint")
+                .show(ui);
         }
-        if ids.is_empty() {
+        if let Some(note) = &app.tracking.note {
+            Text::new(note.clone()).automation_key("tracking.note").show(ui);
+        }
+        if list.is_empty() {
             return;
         }
-        let entries: Vec<_> = ids.iter().map(|(id, name)| Entry::new(*id, name.clone())).collect();
-        let picked = Select::new(tl!("Tracker"), Bind::given(sel.map_or(0, |s| s.tracker)), &entries).automation_key("tracking.which").show(ui);
-        if let Some(id) = picked.events.landed() {
-            run.push(("tracking.select", json!({"clip": clip.0, "tracker": id})));
+        let entries: Vec<_> = list.iter().enumerate().map(|(i, (_, name))| Entry::new(i, name.clone())).collect();
+        let now = sel.and_then(|s| list.iter().position(|(x, _)| *x == s)).unwrap_or(usize::MAX);
+        let picked = Select::new(tl!("Tracker"), Bind::given(now), &entries).placeholder(tl!("Choose a tracker")).sizing(Sizing::FillWidth).automation_key("tracking.which").show(ui);
+        if let Some((s, _)) = picked.events.landed().and_then(|i| list.get(*i)) {
+            run.push(("tracking.select", json!({"clip": s.clip.0, "tracker": s.tracker})));
         }
-        let (Some(sel), Some(tracker)) = (sel, tracker) else { return };
+        let Some(sel) = sel else { return };
+        let Some(item) = app.session.active_sequence().and_then(|q| q.find_item(sel.clip)).map(|(_, it)| it) else { return };
+        let Some(tracker) = item.trackers.iter().find(|t| t.id == sel.tracker).cloned() else { return };
+        let on_clip = ph >= item.start && ph < item.end();
+        let name = item.name.clone();
+        if !moves(&app.session.project, item) {
+            Text::new(tl!("This tracker is on an image, which does not move by itself. Delete it, click New Tracker and draw the box on the video.")).automation_key("tracking.target").show(ui);
+            if button(ui, "remove", tl!("Delete Tracker"), true) {
+                run.push(("tracking.remove", json!({"clip": sel.clip.0, "tracker": sel.tracker})));
+            }
+            return;
+        }
+        Text::new(tlf!("Measured in the video: {name}", name = name)).shade(Shade::Muted).automation_key("tracking.target").show(ui);
+        if !on_clip {
+            Text::new(tl!("Put the playhead on the clip to see and move the region.")).shade(Shade::Faint).show(ui);
+        }
         with_tracker(app, ui, sel, &tracker, on_clip, &mut run, &mut smoothing);
     });
     for event in smoothing {
@@ -174,13 +214,12 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
         }
     }
     for (command, params) in run {
-        match app.session.execute(command, params) {
+        let done = app.session.execute(command, params);
+        say(app, done.as_ref().err().map(|e| e.to_string()));
+        match done {
             Ok(v) if command == "tracking.apply" => app.ui.status = tlf!("Linked: {n} keyframe(s).", n = v["keyframes"].as_u64().unwrap_or(0)).to_string(),
             Ok(_) => {}
-            Err(e) => {
-                app.ui.status = e.to_string();
-                break;
-            }
+            Err(_) => break,
         }
     }
 }
@@ -210,7 +249,8 @@ fn with_tracker(
     }
     let entries: Vec<_> = TrackMethod::ALL.iter().enumerate().map(|(i, m)| Entry::new(i, crate::i18n::t(m.label()).to_owned())).collect();
     let now = TrackMethod::ALL.iter().position(|m| *m == tracker.method).unwrap_or(0);
-    let out = Select::new(tl!("What to measure"), Bind::given(now), &entries).enabled(!running).automation_key("tracking.method").show(ui);
+    let out =
+        Select::new(tl!("What to measure"), Bind::given(now), &entries).sizing(Sizing::FillWidth).enabled(!running).automation_key("tracking.method").show(ui);
     if let Some(m) = out.events.landed().and_then(|i| TrackMethod::ALL.get(*i)) {
         run.push(("tracking.set", with(json!({"method": m.label()}))));
     }
@@ -284,7 +324,10 @@ fn with_tracker(
     } else {
         let now = app.tracking.link.and_then(|l| links.iter().position(|(x, _)| *x == l)).unwrap_or(0);
         let entries: Vec<_> = links.iter().enumerate().map(|(i, (_, name))| Entry::new(i, name.clone())).collect();
-        if let Some(i) = Select::new(tl!("What follows it"), Bind::given(now), &entries).automation_key("tracking.link").show(ui).events.landed() {
+        Text::new(tl!("What follows it")).show(ui);
+        if let Some(i) =
+            Select::new(tl!("What follows it"), Bind::given(now), &entries).sizing(Sizing::FillWidth).automation_key("tracking.link").show(ui).events.landed()
+        {
             app.tracking.link = links.get(*i).map(|l| l.0);
         }
         Row::new().wrap(true).align(RowAlign::Center).show(ui, |ui, _| {

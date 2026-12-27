@@ -565,6 +565,7 @@ impl eframe::App for FilmcraftApp {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         crate::framework::before_input(ctx, self);
         pointer_space::allow(ctx, self.ui.mode == crate::state::Mode::Edit && !self.dialog_open(ctx));
+        pointer_space::leave_time_field(ctx, raw_input);
         self.cut_chords = [self.cut_chords[1], keys::is_cut_chord(&raw_input.events)];
         self.native_window_focused = Some(raw_input.focused);
         crate::framework::restore_dropped_paste_press(ctx, raw_input);

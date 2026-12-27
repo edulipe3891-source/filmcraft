@@ -7,15 +7,16 @@
 //! copy; after a correction the tracker is applied again.
 //!
 //! Commands address a tracker with `clip` and `tracker` (its id); both default to the selected
-//! tracker, and `clip` then to the first selected video clip.
+//! tracker, and `clip` then to the first selected video clip. A new tracker goes on a moving picture
+//! only: a selected image is what is going to follow, so the video under the region is taken
+//! ([`video_at`]).
 
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
 use filmcraft_geom::{Affine, Vec2};
 use filmcraft_project::{ClipId, ItemId, Mask, MaskPath, Param, ParamValue, Project, Sequence, TrackItem, TrackKind, TrackMethod, TrackSample, Tracker};
-use filmcraft_render::follow::{compare, follow};
-use filmcraft_render::track::{Gray, Prepared};
+use filmcraft_render::follow::{Expect, Followed, Look, Palette, compare, follow};
 use filmcraft_time::Tick;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -23,13 +24,18 @@ use serde_json::{Value, json};
 use crate::commands::{CommandSpec, NamedKeys, bad, bool_p, clip_p, f64_p, has_seq, str_p, time_p, u64_p};
 use crate::{EngineError, Result, Session};
 
-/// Longest side of the frames that are measured; results are in clip pixels.
+/// Longest side of the frames that are measured, unless the region is then too small to recognise;
+/// results are in clip pixels.
 const MAX_WIDTH: f64 = 960.0;
-/// Frames in a row under the wanted confidence that end a run.
-const DOUBTFUL: usize = 8;
-/// Every so many frames the look of the object that the next ones must still have is taken anew.
-const REFRESH: usize = 12;
+/// The short side a region should have in the frames that are measured.
+const FINE: f64 = 96.0;
+/// How long the object may be out of sight, in seconds and in frames at least, before a run ends.
+const DOUBTFUL: (f64, usize) = (0.6, 8);
+/// How often the look of the object that the next frames must still have is taken anew.
+const REFRESH: (f64, usize) = (0.5, 12);
 const DEFAULT_CONFIDENCE: f64 = 0.25;
+/// What it takes to go on in another place than expected.
+const SURE: f64 = 0.7;
 const LABEL: &str = "Track Motion";
 
 /// The tracker shown on the Program monitor and used by default.
@@ -46,7 +52,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
         spec(
             "tracking.add",
             "Add Tracker",
-            r#"{"clip":id?,"name":str?,"center":[x,y]?,"size":[w,h]?,"ellipse":bool?}"#,
+            r#"{"clip":id?,"name":str?,"center":[x,y]?,"size":[w,h]?,"space":"clip"|"sequence"?,"ellipse":bool?}"#,
             add as fn(&mut Session, &Value) -> _,
             true,
         ),
@@ -169,19 +175,85 @@ fn matrix(p: &Project, seq: &Sequence, it: &TrackItem, t: Tick) -> Option<Affine
     Some(filmcraft_render::motion_matrix(seq, it, size, filmcraft_render::source_par(p, it.item), it.effect_time_at(t)))
 }
 
+/// Whether the clip shows a file that moves: there is nothing to track in an image.
+pub fn moves(p: &Project, it: &TrackItem) -> bool {
+    p.item(it.item).and_then(|i| i.as_media()).is_some_and(|m| m.info.video.is_some() && !matches!(m.info.kind, filmcraft_media::MediaKind::Still))
+}
+
+/// The videos seen at timeline time `t`, the topmost first.
+pub fn videos_at(s: &Session, t: Tick) -> impl Iterator<Item = &TrackItem> {
+    let tracks = s.active_sequence().map(|q| q.video_tracks.as_slice()).unwrap_or_default();
+    tracks.iter().rev().filter(|tr| tr.enabled).filter_map(move |tr| tr.item_at(t)).filter(move |it| {
+        let opacity = it.effect("opacity").filter(|e| e.enabled).map_or(100.0, |e| e.f64_at("opacity", it.effect_time_at(t)));
+        it.enabled && moves(&s.project, it) && opacity > 0.0
+    })
+}
+
+/// The video a region around `at` (sequence pixels) belongs to: a selected one that is there, else
+/// the topmost.
+pub fn video_at(s: &Session, at: Vec2, t: Tick) -> Option<ClipId> {
+    let seq = s.active_sequence()?;
+    let there = |it: &&TrackItem| {
+        let Some((w, h)) = filmcraft_render::source_size(&s.project, it.item) else { return false };
+        let q = matrix(&s.project, seq, it, t).and_then(|m| m.inverse()).map(|m| m.apply(at));
+        q.is_some_and(|q| q.x >= 0.0 && q.y >= 0.0 && q.x <= f64::from(w) && q.y <= f64::from(h))
+    };
+    let picked = videos_at(s, t).filter(there).find(|it| s.state.selection.contains(&it.id));
+    picked.or_else(|| videos_at(s, t).find(there)).map(|it| it.id)
+}
+
+const IMAGE: &str = "an image does not move, so there is nothing to track in it; track the video under it and link the image to that";
+
 fn add(s: &mut Session, p: &Value) -> Result<Value> {
     const ID: &str = "tracking.add";
-    let clip = target_clip(s, p, ID)?;
+    let in_sequence = match str_p(p, "space").unwrap_or("clip") {
+        "clip" => false,
+        "sequence" => true,
+        o => return Err(bad(ID, format!("space `{o}`: clip or sequence"))),
+    };
+    let ph = s.playhead();
+    let frame = s.active_sequence().map(|q| Vec2::new(f64::from(q.settings.width), f64::from(q.settings.height))).ok_or(EngineError::NoSequence)?;
+    let clip = if p.get("clip").is_some_and(|v| !v.is_null()) {
+        target_clip(s, p, ID)?
+    } else {
+        // a place in the sequence says which video; without one, a selected video
+        let picked = || {
+            let q = s.active_sequence()?;
+            s.state.selection.iter().copied().find(|c| q.find_item(*c).is_some_and(|(_, it)| moves(&s.project, it)))
+        };
+        let at = if in_sequence { point(p, "center", ID)? } else { None };
+        at.is_none()
+            .then(picked)
+            .flatten()
+            .or_else(|| video_at(s, at.unwrap_or(frame * 0.5), ph))
+            .ok_or_else(|| bad(ID, "there is no video there at the playhead"))?
+    };
     let seq_id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
-    let item = s.active_sequence().and_then(|q| q.find_item(clip)).map(|(_, it)| it.item).ok_or_else(|| bad(ID, "no such clip"))?;
+    let (item, still) = s
+        .active_sequence()
+        .and_then(|q| q.find_item(clip))
+        .map(|(_, it)| (it.item, s.project.item(it.item).is_some_and(|i| i.as_media().is_some()) && !moves(&s.project, it)))
+        .ok_or_else(|| bad(ID, "no such clip"))?;
+    if still {
+        return Err(bad(ID, IMAGE));
+    }
     if s.source(item).is_none() {
-        return Err(bad(ID, "only a clip with a video or image file can be tracked"));
+        return Err(bad(ID, "only a clip with a video file can be tracked"));
     }
     let (w, h) =
         filmcraft_render::source_size(&s.project, item).map(|(w, h)| (f64::from(w), f64::from(h))).ok_or_else(|| bad(ID, "the clip has no picture"))?;
-    let center = point(p, "center", ID)?.unwrap_or(Vec2::new(w / 2.0, h / 2.0));
-    let side = w.min(h) * 0.2;
-    let size = size_of(p, ID)?.unwrap_or(Vec2::new(side, side));
+    let (mut center, mut size) = (point(p, "center", ID)?, size_of(p, ID)?);
+    let mut side = w.min(h) * 0.2;
+    if in_sequence {
+        let m = clip_matrix(s, clip, ph).ok_or_else(|| bad(ID, "the clip has no picture"))?;
+        let back = m.inverse().ok_or_else(|| bad(ID, "the clip is scaled to nothing"))?;
+        let (sx, sy) = (m.a.hypot(m.b), m.c.hypot(m.d));
+        center = center.map(|c| back.apply(c));
+        size = size.map(|z| Vec2::new((z.x / sx).max(4.0), (z.y / sy).max(4.0)));
+        side = (frame.x.min(frame.y) * 0.12 / sx.min(sy)).clamp(4.0, w.min(h));
+    }
+    let center = center.unwrap_or(Vec2::new(w / 2.0, h / 2.0));
+    let size = size.unwrap_or(Vec2::new(side, side));
     let ellipse = bool_p(p, "ellipse").unwrap_or(false);
     let name = str_p(p, "name").map(str::trim).filter(|n| !n.is_empty()).map(str::to_owned);
     let id = s.edit("Add Tracker", move |pr, st| {
@@ -318,6 +390,9 @@ fn start(s: &mut Session, p: &Value) -> Result<Value> {
     if s.tracking_jobs.iter().any(|j| j.target == sel) {
         return Err(bad(ID, "this tracker is already running"));
     }
+    if !moves(&s.project, &it) && s.project.item(it.item).is_some_and(|i| i.as_media().is_some()) {
+        return Err(bad(ID, IMAGE));
+    }
     if it.frame_hold.is_some() {
         return Err(bad(ID, "the clip is a held frame: there is no movement to track"));
     }
@@ -356,7 +431,6 @@ fn start(s: &mut Session, p: &Value) -> Result<Value> {
     let (w, h) = filmcraft_render::source_size(&s.project, it.item)
         .map(|(w, h)| (f64::from(w.max(1)), f64::from(h.max(1))))
         .ok_or_else(|| bad(ID, "the clip has no picture"))?;
-    let scale = (MAX_WIDTH / w.max(h)).min(1.0) as f32;
 
     let id = s.next_job_id();
     let job = crate::Job::new(id, format!("Track {} ({})", tracker.name, if backward { "backward" } else { "forward" }), crate::JobKind::Other);
@@ -366,14 +440,41 @@ fn start(s: &mut Session, p: &Value) -> Result<Value> {
     let (prog, res, out, end) = (job.progress.clone(), job.result.clone(), samples.clone(), outcome.clone());
     let first = TrackSample { time: rate.tick_of(from), ..tracker.place_at(rate.tick_of(from)) };
     let (outline, method) = (tracker.outline().flatten(0.5), tracker.method);
+    let short = (tracker.size.x.min(tracker.size.y) * first.scale).max(1.0);
+    let scale = (MAX_WIDTH / w.max(h)).max(FINE / short).min(1.0) as f32;
     let run = move || {
         let t0 = web_time::Instant::now();
-        let read = |n: i64| -> Option<(Prepared, f64)> {
+        let read = |n: i64| -> Option<(Look, f64)> {
             // the middle of the frame, clear of a neighbour's rounding
             let time = rate.tick_of(n) + Tick(rate.frame_duration().0 / 2);
             let f = src.video_frame(filmcraft_media::FrameRequest { time, scale }).ok()?;
-            Some((Prepared::new(Gray::from_rgba8(f.width as usize, f.height as usize, &f.to_rgba8())), f64::from(f.width) / w))
+            Some((Look::from_rgba8(f.width as usize, f.height as usize, &f.to_rgba8()), f64::from(f.width) / w))
         };
+        let fps = 1.0 / (rate.frame_duration().0 as f64 / filmcraft_time::TICKS_PER_SECOND as f64).max(1e-6);
+        let frames = |(seconds, least): (f64, usize)| ((seconds * fps).round() as usize).max(least);
+        let (doubtful, refresh) = (frames(DOUBTFUL), frames(REFRESH));
+        // from a sighting of the object in one frame to where it is in the next, and how sure that is
+        let shape = |k: f64, s: &TrackSample| -> Vec<Vec2> {
+            let m = Affine::scale(k, k).then_apply(&s.matrix());
+            outline.iter().map(|q| m.apply(*q)).collect()
+        };
+        let measure = |(a, ka): (&Look, f64), was: &TrackSample, (b, kb): (&Look, f64), t: Tick, to: Vec2, reach: f64| -> Option<TrackSample> {
+            let e = Expect { shift: (to - was.center) * kb, reach: reach * kb };
+            let Followed { transform, confidence } = follow(a, b, &shape(ka, was), method, e)?;
+            let m = Affine::scale(1.0 / kb, 1.0 / kb).then_apply(&transform).then_apply(&Affine::scale(ka, ka));
+            Some(TrackSample {
+                time: t,
+                center: m.apply(was.center),
+                scale: was.scale * m.determinant().abs().sqrt(),
+                rotation: was.rotation + m.b.atan2(m.a).to_degrees(),
+                confidence,
+                manual: false,
+            })
+        };
+        // the colours the region was drawn around: whatever its pose, the object keeps most of them
+        let mut colours: Option<Palette> = None;
+        // clip pixels per frame, once it was seen moving
+        let mut speed: Option<Vec2> = None;
         let mut done = 0u64;
         let mut stopped = false;
         let mut lost = None;
@@ -383,11 +484,12 @@ fn start(s: &mut Session, p: &Value) -> Result<Value> {
         // against a frame in which it is covered would go on with what covers it
         let mut at = first;
         // an older look at it, against changing over to something else little by little
-        let mut old: Option<(Prepared, f64, TrackSample, usize)> = None;
+        let mut old: Option<(Look, f64, TrackSample, usize)> = None;
         let mut prev = read(from);
         if prev.is_none() {
             lost = Some("a frame can't be read");
         } else {
+            colours = prev.as_ref().map(|(a, k)| a.palette(&shape(*k, &first)));
             lock(&out).push(first);
         }
         for step in 1..=steps as i64 {
@@ -402,28 +504,46 @@ fn start(s: &mut Session, p: &Value) -> Result<Value> {
                 lost = Some("a frame can't be read");
                 break;
             };
-            let to_a = Affine::scale(ka, ka).then_apply(&at.matrix());
-            let region: Vec<Vec2> = outline.iter().map(|q| to_a.apply(*q)).collect();
-            let Some(f) = follow(a, &b, &region, method) else {
+            let (gap, t) = ((missed.len() + 1) as f64, rate.tick_of(n));
+            let side = tracker.size.x.max(tracker.size.y) * at.scale;
+            // out of sight it goes on as it did, for a moment
+            let coast = 0.15 * fps;
+            let to = at.center + speed.unwrap_or(Vec2::ZERO) * (1.0 + coast * (1.0 - (-(gap - 1.0) / coast).exp()));
+            // it may be further from there the longer it was out of sight
+            let near = if speed.is_some() { (side * 0.6).max(w * 0.06 * (45.0 / fps).min(1.0)) } else { side.max(w * 0.12 * (30.0 / fps).min(1.0)) };
+            let reach = (near + w * 0.3 * (gap - 1.0) / fps).min(near.max(w * 0.2));
+            // it must still look as it did a moment ago
+            let check = |mut x: TrackSample| {
+                if let Some((o, ko, was, _)) = &old {
+                    let from = Affine::scale(*ko, *ko).then_apply(&was.matrix());
+                    let to = Affine::scale(kb, kb).then_apply(&x.matrix());
+                    let like = from.inverse().and_then(|i| compare(o, &b, &shape(*ko, was), &to.then_apply(&i))).unwrap_or(0.0);
+                    x.confidence = x.confidence.min(((like - 0.1) / 0.4).clamp(0.0, 1.0));
+                }
+                if let Some(c) = &colours {
+                    let shared = c.shared(&b.palette(&shape(kb, &x)));
+                    x.confidence *= ((shared - 0.15) / 0.25).clamp(0.0, 1.0);
+                }
+                // found again away from where it should be: only when there is little doubt
+                if !missed.is_empty() && x.confidence < SURE && (x.center - to).length() > side * 0.5 {
+                    x.confidence = 0.0;
+                }
+                x
+            };
+            let mut next = measure((a, ka), &at, (&b, kb), t, to, reach).map(check);
+            // what covers it may already be in its last sighting: go by the look before that
+            if next.is_none_or(|x| x.confidence < min_confidence)
+                && let Some((o, ko, was, _)) = &old
+                && let Some(x) = measure((o, *ko), was, (&b, kb), t, to, reach).map(check)
+                && next.is_none_or(|y| x.confidence > y.confidence)
+            {
+                next = Some(x);
+            }
+            if next.is_none() && step == 1 {
                 lost = Some("not enough detail inside the region");
                 break;
-            };
-            let m = Affine::scale(1.0 / kb, 1.0 / kb).then_apply(&f.transform).then_apply(&Affine::scale(ka, ka));
-            let mut next = TrackSample {
-                time: rate.tick_of(n),
-                center: m.apply(at.center),
-                scale: at.scale * m.determinant().abs().sqrt(),
-                rotation: at.rotation + m.b.atan2(m.a).to_degrees(),
-                confidence: f.confidence,
-                manual: false,
-            };
-            if let Some((o, ko, was, _)) = &old {
-                let from = Affine::scale(*ko, *ko).then_apply(&was.matrix());
-                let to = Affine::scale(kb, kb).then_apply(&next.matrix());
-                let shape: Vec<Vec2> = outline.iter().map(|q| from.apply(*q)).collect();
-                let like = from.inverse().and_then(|i| compare(o, &b, &shape, &to.then_apply(&i))).unwrap_or(0.0);
-                next.confidence = next.confidence.min(((like - 0.1) / 0.4).clamp(0.0, 1.0));
             }
+            let next = next.unwrap_or(TrackSample { time: t, confidence: 0.0, manual: false, ..at });
             let sure = next.confidence >= min_confidence;
             if sure && (next.center.x < 0.0 || next.center.y < 0.0 || next.center.x > w || next.center.y > h) {
                 lost = Some("it left the picture");
@@ -441,7 +561,7 @@ fn start(s: &mut Session, p: &Value) -> Result<Value> {
                 done += 1;
             } else {
                 missed.push(next.time);
-                if missed.len() >= DOUBTFUL || step == steps as i64 {
+                if missed.len() >= doubtful || step == steps as i64 {
                     lost = Some("it was covered or changed too much");
                     break;
                 }
@@ -449,8 +569,10 @@ fn start(s: &mut Session, p: &Value) -> Result<Value> {
             prog.done.store(step as u64, Ordering::Relaxed);
             *lock(&prog.status) = format!("Frame {step} of {steps} · {:.0}% sure", next.confidence * 100.0);
             if sure {
+                let v = (next.center - at.center) * (1.0 / gap);
+                speed = Some(speed.map_or(v, |s| (s + v) * 0.5));
                 let seen = prev.replace((b, kb));
-                if old.as_ref().is_none_or(|(.., age)| *age >= REFRESH) {
+                if old.as_ref().is_none_or(|(.., age)| *age >= refresh) {
                     old = seen.map(|(a, ka)| (a, ka, at, 0));
                 } else if let Some((.., age)) = &mut old {
                     *age += 1;

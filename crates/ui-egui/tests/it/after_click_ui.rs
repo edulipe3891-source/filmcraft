@@ -45,6 +45,37 @@ fn space_plays_and_stops_after_a_click_but_belongs_to_a_control_reached_with_tab
 }
 
 #[test]
+fn space_in_a_time_field_ends_the_typing_and_plays() {
+    let mut d = Driver::open(demo_session(), with_snapshots(builder()));
+    d.press("timeline.toggle.snap");
+    let space = |d: &mut Driver| {
+        d.harness.input_mut().events.push(egui::Event::Text(" ".into()));
+        d.key(Key::Space);
+        d.frames(5);
+    };
+    for id in ["program.timecode", "timeline.timecode"] {
+        d.exec("playhead.set", json!({"frame": 24}));
+        d.press(id);
+        // the text emptied, which is no time: as in the red field a click left behind
+        d.key(Key::Backspace);
+        assert!(d.harness.ctx.text_edit_focused(), "{id}: in edit");
+        space(&mut d);
+        assert!(d.app().playback.playing, "{id}: Space plays");
+        assert!(!d.harness.ctx.text_edit_focused(), "{id}: out of the field");
+        space(&mut d);
+        assert!(!d.app().playback.playing, "{id}: Space stops");
+    }
+    // a time that was typed is taken
+    d.press("program.timecode");
+    d.harness.input_mut().events.push(egui::Event::Text("500".into()));
+    d.frames(2);
+    space(&mut d);
+    assert!(d.app().playback.playing);
+    let at = d.app().session.playhead().seconds();
+    assert!(at >= 4.9, "{at}");
+}
+
+#[test]
 fn space_types_in_a_clicked_field() {
     let mut d = Driver::open(demo_session(), with_snapshots(builder()));
     d.press("project.search");

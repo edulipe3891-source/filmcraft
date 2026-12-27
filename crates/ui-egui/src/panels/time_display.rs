@@ -23,6 +23,7 @@ pub fn current(app: &FilmcraftApp) -> TimeDisplay {
 /// The context menu of the current-time field `field`, whose automation id is `key`: the display
 /// formats. Nothing without an active sequence, whose setting this is.
 pub fn menu(app: &mut FilmcraftApp, ui: &mut egui::Ui, field: &egui::Response, key: &str) {
+    crate::app::pointer_space::time_field(ui.ctx(), field);
     if app.session.active_sequence().is_none() {
         return;
     }

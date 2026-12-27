@@ -3831,12 +3831,15 @@
 	Discord does not know this Application ID.	O Discord não conhece este ID.
 	Showing on your profile.	Aparecendo no seu perfil.
 	Motion Tracking	Rastreamento de Movimento
-	Select a video clip in the timeline to track something in it.	Selecione um clipe de vídeo na linha do tempo para rastrear algo nele.
+	Put the playhead on a video to track something in it.	Coloque o cursor de reprodução em cima de um vídeo para rastrear algo nele.
+	Measured in the video: {name}	Medido no vídeo: {name}
+	Choose a tracker	Escolha um rastreador
+	This tracker is on an image, which does not move by itself. Delete it, click New Tracker and draw the box on the video.	Este rastreador está em uma imagem, que não se move sozinha. Exclua, clique em Novo rastreador e desenhe a caixa no vídeo.
+	Could not follow it: {why}. Draw the box a little larger, around something with edges or colours of its own.	Não deu para seguir: {why}. Desenhe a caixa um pouco maior, em volta de algo com contornos ou cores próprias.
 	New Tracker	Novo rastreador
-	Track the Selected Clip	Rastrear o clipe selecionado
 	Drag a box around the object on the Program monitor, or click on it.	Arraste uma caixa em volta do objeto na imagem do Programa, ou clique nele.
 	Put the playhead on the clip to see and move the region.	Coloque o cursor de reprodução sobre o clipe para ver e mover a região.
-	Click New Tracker, then draw a box around what you want to follow.	Clique em Novo rastreador e desenhe uma caixa em volta do que você quer seguir.
+	Click New Tracker, then draw a box on the picture around what you want to follow. It is measured in the video, whatever is selected: select the image or text that is going to follow it.	Clique em Novo rastreador e desenhe uma caixa na imagem, em volta do que você quer seguir. A medição é feita no vídeo, não importa o que está selecionado: selecione a imagem ou o texto que vai seguir.
 	Tracker	Rastreador
 	What to measure	O que medir
 	Frame {n} of {total}	Quadro {n} de {total}

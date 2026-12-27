@@ -59,6 +59,53 @@ fn it_measures_place_size_and_turn_both_ways_and_is_sure() {
     assert!(samples(&s).is_empty());
 }
 
+/// The clip above becomes an image, as wide as the sequence.
+fn make_image(s: &mut Session, over: ClipId) {
+    let seq = s.state.active_sequence.unwrap();
+    let p = std::sync::Arc::make_mut(&mut s.project);
+    let item = p.sequence(seq).unwrap().find_item(over).unwrap().1.item;
+    let mut media = p.item(item).unwrap().as_media().unwrap().clone();
+    media.info.kind = filmcraft_media::MediaKind::Still;
+    let still = p.add_item("image", filmcraft_project::Label::Iris, filmcraft_project::ItemKind::Media(Box::new(media)), None);
+    p.sequence_mut(seq).unwrap().find_item_mut(over).unwrap().1.item = still;
+}
+
+#[test]
+fn a_new_region_goes_on_the_video_under_a_selected_image() {
+    let (mut s, clip, over) = scene(4);
+    make_image(&mut s, over);
+    s.state.selected_tracker = None;
+    s.state.selection = vec![over];
+    let c = truth(4.0).apply(Vec2::ZERO);
+    let r = run(&mut s, "tracking.add", json!({"space": "sequence", "center": [c.x, c.y], "size": [80, 80]}));
+    assert_eq!(r["clip"], clip.0);
+    run(&mut s, "tracking.start", json!({"wait": true, "frames": 10}));
+    run(&mut s, "tracking.apply", json!({"target": over.0}));
+    // the image itself is refused, also a tracker an older version left on it
+    s.execute("tracking.add", json!({"clip": over.0})).unwrap_err();
+    let seq = s.state.active_sequence.unwrap();
+    let q = std::sync::Arc::make_mut(&mut s.project).sequence_mut(seq).unwrap();
+    let old = q.find_item(clip).unwrap().1.trackers.clone();
+    q.find_item_mut(over).unwrap().1.trackers = old;
+    s.execute("tracking.start", json!({"clip": over.0, "tracker": 1, "wait": true})).unwrap_err();
+    // where there is no video, nothing is added
+    s.execute("tracking.add", json!({"space": "sequence", "center": [-50, 10]})).unwrap_err();
+}
+
+#[test]
+fn a_region_on_a_scaled_clip_is_placed_where_it_was_drawn() {
+    let (mut s, clip, over) = scene(4);
+    make_image(&mut s, over);
+    run(&mut s, "effects.setParam", json!({"clip": clip.0, "effect": "motion", "param": "scale", "value": 200}));
+    let r = run(&mut s, "tracking.add", json!({"space": "sequence", "center": [100, 60], "size": [80, 40]}));
+    let list = run(&mut s, "tracking.list", json!({"clip": clip.0}));
+    let t = list["trackers"].as_array().unwrap().iter().find(|t| t["tracker"] == r["tracker"]).unwrap().clone();
+    assert_eq!(t["size"], json!([40.0, 20.0]));
+    let c = Vec2::new(t["center"][0].as_f64().unwrap(), t["center"][1].as_f64().unwrap());
+    let back = crate::tracking::clip_matrix(&s, clip, RATE.tick_of(4)).unwrap().apply(c);
+    assert!((back - Vec2::new(100.0, 60.0)).length() < 1e-6, "{back:?}");
+}
+
 #[test]
 fn a_linked_clip_keeps_its_distance_to_the_object() {
     let (mut s, _, over) = scene(4);
@@ -111,7 +158,8 @@ fn something_in_front_is_never_followed_instead_of_the_object() {
     assert_eq!(got.len(), 31);
     for g in &got {
         let n = RATE.frame_at(g.time);
-        assert!((g.center - truth(n as f64).apply(Vec2::ZERO)).length() < 2.0, "frame {n}");
+        let off = (g.center - truth(n as f64).apply(Vec2::ZERO)).length();
+        assert!(off < 2.0, "frame {n}: {off}, {g:?}");
         assert_eq!((10..13).contains(&n), g.confidence < 0.25, "frame {n}: {}", g.confidence);
     }
     // for good: it stops, with nothing written past the last frame it was seen in

@@ -50,6 +50,13 @@ impl Gray {
         let px = rgba.as_chunks::<4>().0.iter().map(|p| (0.2126 * p[0] as f32 + 0.7152 * p[1] as f32 + 0.0722 * p[2] as f32) / 255.0).collect();
         Self { w, h, px }
     }
+    /// The rectangle of it from `(x, y)`, cut to what there is.
+    pub(crate) fn part(&self, x: usize, y: usize, w: usize, h: usize) -> Gray {
+        let (x, y) = (x.min(self.w), y.min(self.h));
+        let (w, h) = (w.min(self.w - x), h.min(self.h - y));
+        let px = (y..y + h).flat_map(|r| self.px[r * self.w + x..][..w].iter().copied()).collect();
+        Gray { w, h, px }
+    }
     #[inline]
     fn at(&self, x: i32, y: i32) -> f32 {
         let x = x.clamp(0, self.w as i32 - 1) as usize;
