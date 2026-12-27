@@ -11,6 +11,7 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
 pub mod aaf_omf;
+pub mod assistant;
 pub mod autosave;
 pub mod captions;
 pub mod clip_ops;
@@ -62,6 +63,7 @@ pub mod raw_settings;
 pub mod recent_projects;
 pub mod relink;
 pub mod remix;
+pub mod ripple_choice;
 pub mod rolls;
 pub mod scene_detect;
 pub mod scopes;
@@ -744,6 +746,8 @@ pub struct Session {
     pub presets: presets::PresetLibrary,
     /// Motion curves: the user's library and the curve new keyframes take (PhotoMesa).
     pub motion: motion::MotionLibrary,
+    /// The AI assistant's switch and conversation (PhotoMesa).
+    pub assistant: assistant::AssistantState,
     /// User-saved caption track styles, persisted in the data directory.
     pub caption_style_presets: captions::CaptionStyleLibrary,
     /// Caption style copied for use on another track in this session.
@@ -922,6 +926,7 @@ impl Session {
             transcript_revisions: Default::default(),
             presets: Default::default(),
             motion: Default::default(),
+            assistant: Default::default(),
             caption_style_presets: Default::default(),
             caption_style_clipboard: None,
             export_presets: Default::default(),
@@ -981,6 +986,7 @@ impl Session {
         self.shortcuts.set_dir(&cfg.data_dir);
         self.presets.set_dir(&cfg.data_dir);
         self.motion.set_dir(&cfg.data_dir);
+        self.assistant.set_dir(&cfg.data_dir);
         self.caption_style_presets.set_dir(&cfg.data_dir);
         self.export_presets.set_dir(&cfg.data_dir);
         self.prefs_path = Some(prefs_path);

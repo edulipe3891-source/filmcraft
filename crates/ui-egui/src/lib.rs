@@ -211,6 +211,8 @@ pub enum ControlNotice {
 
 pub struct FilmcraftApp {
     pub session: Session,
+    /// The AI Assistant panel's running parts (PhotoMesa).
+    pub assistant: panels::assistant::Assistant,
     /// Help's practice script and its private example monitor while Lined Script shows Help (#5364).
     pub(crate) script_practice: Option<panels::script::Practice>,
     /// Commands the framework fired in the last frame, moved in by `framework::before_input` and

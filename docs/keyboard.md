@@ -38,6 +38,9 @@ before switching. Choose **FilmCraft Default** to restore the usual shortcuts.
 | Clear selected Timeline clips and leave a gap | Backspace | Delete (⌫) |
 | Ripple delete selected Timeline clips and close the gap | Delete | Forward Delete (⌦) or Fn+Delete |
 
+Space plays and stops in the editor even when the last click left the keyboard on a clip or a button. A control reached with Tab
+keeps Space as its own activation, and a text field types it.
+
 T selects FilmCraft's Ripple Edit tool. Roll, Slip and Slide remain separate tools.
 The two deletion shortcuts above apply when the Timeline has focus. See the
 [agreed key mapping](https://github.com/storytold/filmcraft/issues/6090#issuecomment-7685393612)

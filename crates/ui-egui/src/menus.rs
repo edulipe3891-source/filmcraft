@@ -959,6 +959,9 @@ fn route_command(
     if let Some(r) = crate::panels::save_prompts::route(app, ctx, id, &params, menu) {
         return r;
     }
+    if menu && let Some(r) = crate::panels::ripple_delete::route(app, ctx, id, &params) {
+        return r;
+    }
     // New Project's form asks for what a script passes.
     if menu && id == "file.newProject" && params.as_object().is_none_or(|p| p.is_empty()) {
         return crate::panels::new_project::open(app, ctx);

@@ -1,0 +1,14 @@
+[package]
+name = "filmcraft-assistant"
+description = "PhotoMesa's AI assistant: the Provider trait, Gemini through Google's own Antigravity CLI with every tool denied, and the Markdown its answers use"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }

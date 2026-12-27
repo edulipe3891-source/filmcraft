@@ -3756,6 +3756,32 @@
 	Click the star of a curve to keep it here.	Clique na estrela de uma curva para guardá-la aqui.
 	Select a clip with an animation, or keyframes in Effect Controls.	Selecione um clipe com animação ou keyframes em Controles de efeito.
 	This clip has no animation yet: a property needs two keyframes in Effect Controls.	Este clipe ainda não tem animação: uma propriedade precisa de dois keyframes em Controles de efeito.
+	AI Assistant	Assistente IA
+	AI Assistant (Gemini)	Assistente IA (Gemini)
+	Ask how to do something, or for an opinion on your edit. It uses your own Google account and its quota.	Pergunte como fazer algo ou peça uma opinião sobre a sua edição. Ele usa a sua própria conta do Google e a cota dela.
+	While it is on, each question you send goes to Google with a summary of the project: tracks, clips, times, effects and keyframes, titles and captions, file names without their folders, and program settings. Pictures, sound and your screen are never sent.	Enquanto estiver ligado, cada pergunta que você envia vai para o Google com um resumo do projeto: trilhas, clipes, tempos, efeitos e keyframes, títulos e legendas, nomes de arquivos sem as pastas e configurações do programa. Imagens, som e a sua tela nunca são enviados.
+	Antigravity CLI, Google's program that connects to Gemini, is not installed.	O Antigravity CLI, programa do Google que conecta ao Gemini, não está instalado.
+	You are not signed in to Google. Use Sign In.	Você não entrou na sua conta do Google. Use Entrar.
+	Your Gemini quota is used up. It returns at {time} (UTC).	A sua cota do Gemini acabou. Ela volta em {time} (UTC).
+	Your Gemini quota is used up. Try again later.	A sua cota do Gemini acabou. Tente de novo mais tarde.
+	Gemini tried to use a tool ({tool}), which is not allowed here, so the answer was stopped. Try asking again.	O Gemini tentou usar uma ferramenta ({tool}), o que não é permitido aqui, e a resposta foi interrompida. Tente perguntar de novo.
+	Stopped.	Interrompido.
+	Gemini could not answer: {why}	O Gemini não conseguiu responder: {why}
+	Finish signing in on the browser…	Termine de entrar pelo navegador…
+	Checking the connection…	Verificando a conexão…
+	Connected. {n}% of your Gemini quota is left.	Conectado. Resta {n}% da sua cota do Gemini.
+	Connected.	Conectado.
+	Sign In	Entrar
+	Check Again	Verificar de novo
+	This goes with each question. The first one also carries the names of the menus and panels.	Isto vai junto com cada pergunta. A primeira leva também os nomes dos menus e painéis.
+	You	Você
+	Gemini is thinking…	O Gemini está pensando…
+	Question	Pergunta
+	Ask about the program or your edit…	Pergunte sobre o programa ou a sua edição…
+	Send	Enviar
+	New Conversation	Nova conversa
+	Think longer	Pensar mais
+	What is sent	O que é enviado
 	Applies to every animation of “{clip}” ({n} keyframes)	Vale para todas as animações de “{clip}” ({n} keyframes)
 	Applies to every animation of {clips} clips ({n} keyframes)	Vale para todas as animações de {clips} clipes ({n} keyframes)
 	Applies to {n} selected keyframe(s)	Vale para {n} keyframe(s) selecionado(s)
@@ -3790,3 +3816,6 @@
 	Export Samples	Amostras na exportação
 	Preview Samples	Amostras na prévia
 	PhotoMesa does not update itself: an official FilmCraft update would replace it.	O PhotoMesa não se atualiza sozinho: uma atualização oficial do FilmCraft o substituiria.
+	There are clips at the same time on {tracks}.	Há outros clipes no mesmo horário em {tracks}.
+	Cut the same stretch out of every track (stays in sync)	Cortar o mesmo trecho em todas as faixas (mantém a sincronia)
+	Close only this track (the others stay where they are)	Fechar só nesta faixa (as outras ficam onde estão)

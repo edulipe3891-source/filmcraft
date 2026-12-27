@@ -34,10 +34,20 @@ Efeito `motion_blur` (Blur & Sharpen), um por clipe. `crates/render/src/motion_b
 
 `os_window.rs` (nome e `APP_ID`), `framework.rs`, `apps/filmcraft/build.rs`, `assets/app-icon/photomesa*`. O atualizador é desligado em `apps/filmcraft/src/main.rs`. Nomes de crates, formato `.fcproj` e variáveis `FILMCRAFT_*` não mudam, para facilitar o merge.
 
+## Espaço e Excluir e fechar lacuna
+- `app/pointer_space.rs`: plugin do egui registrado depois do runtime. O framework deixa o teclado no último item clicado, e lá o Espaço ativava esse item. Se o foco veio do mouse, o plugin solta o foco enquanto o Espaço está apertado, para o atalho rodar, e o devolve depois. Se veio do Tab, o Espaço continua sendo do controle. Só age no modo Editar, sem diálogo aberto e fora de campos de texto.
+- `edit.rippleDelete` aceita `others: "cut" | "keep"` (`ripple_delete_items_with`, no crate `edit`). Sem ele, recusa como no original. A interface pergunta em `panels/ripple_delete.rs`; CLI e IA passam o parâmetro.
+
 ## Tracking (fases 4 e 5)
 
 - Reaproveitar `track.rs`. Confiança a partir de pontos rastreados, inliers e erro ida-e-volta. Planar: homografia, com Corner Pin como destino.
 - Dados de tracking compartilhados (`Arc`) para não multiplicar memória no histórico de desfazer.
+
+## IA — implementado na fase 6
+- `crates/assistant`: `Provider` (trait), `antigravity.rs` (Gemini pelo `agy` oficial, com o login do usuário) e leitor de Markdown. Outro provedor entra implementando `Provider`.
+- `crates/engine/src/assistant.rs`: liga/desliga, histórico (`assistant.json` na pasta de dados) e `assistant.context`, o resumo que vai ao Gemini. Não inclui caminhos, imagens nem som.
+- `panels/assistant.rs`: painel Assistente IA. Só responde; não edita.
+- Três travas: (1) permissões que negam tudo mais sandbox; (2) pasta vazia, sem as variáveis de chaves pagas; (3) o programa encerra a resposta no primeiro passo de ferramenta. A 3 foi testada com o `agy` real (comando, subagente e busca na web): `cargo test -p filmcraft-assistant -- --ignored`.
 
 ## IA (fases 6 a 9)
 

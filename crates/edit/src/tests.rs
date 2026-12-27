@@ -182,6 +182,36 @@ fn ripple_delete_and_conflict() {
     assert_eq!(fx.spans(v1), vec![(0, 10), (20, 10)], "unchanged on failure");
 }
 
+/// Where a sync-locked track is in the way, the user can cut the stretch out of it too, or leave it as it is.
+#[test]
+fn ripple_delete_goes_on_past_a_clip_in_the_way_as_asked() {
+    let build = || {
+        let mut fx = Fx::new();
+        let (v1, a1, a2) = (fx.v(0), fx.a(0), fx.a(1));
+        fx.put(v1, 0, 10, 0);
+        let clip = fx.put(v1, 10, 10, 0);
+        fx.put(v1, 20, 10, 0);
+        fx.put(a1, 0, 30, 0); // one long sound under all three
+        fx.put(a2, 25, 5, 0); // later: not in the way
+        (fx, clip)
+    };
+    let mut n = 90_000;
+    let (mut fx, clip) = build();
+    assert_eq!(ripple_delete_blockers(&fx.seq, &[clip]), ["A1"], "only the track with a clip in the closing time");
+    let closed = ripple_delete_items_with(&mut fx.seq, &[clip], InTheWay::Cut, &mut Fx::ctx(&mut n)).unwrap();
+    assert_eq!(closed, [TimeRange::new(f(10), f(10))]);
+    assert_eq!(fx.spans(fx.v(0)), [(0, 10), (10, 10)]);
+    assert_eq!(fx.spans(fx.a(0)), [(0, 10), (10, 10)], "the same stretch is gone from the sound");
+    assert_eq!(fx.spans(fx.a(1)), [(15, 5)], "every track keeps its sync");
+    fx.seq.check().unwrap();
+
+    let (mut fx, clip) = build();
+    ripple_delete_items_with(&mut fx.seq, &[clip], InTheWay::Keep, &mut Fx::ctx(&mut n)).unwrap();
+    assert_eq!(fx.spans(fx.v(0)), [(0, 10), (10, 10)]);
+    assert_eq!((fx.spans(fx.a(0)), fx.spans(fx.a(1))), (vec![(0, 30)], vec![(25, 5)]), "the other tracks are untouched");
+    fx.seq.check().unwrap();
+}
+
 #[test]
 fn ripple_delete_closes_the_time_free_on_every_track() {
     // four clips on V1 with their sounds on A1; the second sound starts 2 early and ends 2 late

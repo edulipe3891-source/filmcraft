@@ -4045,6 +4045,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "filmcraft-assistant"
+version = "0.21.1"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "filmcraft-audio-dsp"
 version = "0.21.1"
 dependencies = [
@@ -4563,6 +4571,7 @@ dependencies = [
  "eframe",
  "egui",
  "egui_kittest",
+ "filmcraft-assistant",
  "filmcraft-audio-dsp",
  "filmcraft-captions",
  "filmcraft-codecs",

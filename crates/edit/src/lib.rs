@@ -574,6 +574,57 @@ pub fn ripple_delete_items(seq: &mut Sequence, items: &[ClipId]) -> Result<Vec<T
     Ok(spans)
 }
 
+/// What a ripple delete does with the clips other sync-locked tracks hold in the time that closes, where
+/// [`ripple_delete_items`] refuses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InTheWay {
+    /// Cut the same stretch out of every sync-locked track, so all of them stay in sync.
+    Cut,
+    /// Leave the other tracks as they are: only the items' own tracks move.
+    Keep,
+}
+
+/// The sync-locked tracks (`A2`) whose clips make [`ripple_delete_items`] refuse, top to bottom. Empty when it can run
+/// or fails for another reason.
+pub fn ripple_delete_blockers(seq: &Sequence, items: &[ClipId]) -> Vec<String> {
+    let wanted: HashSet<ClipId> = items.iter().copied().collect();
+    let spans = ripple_delete_spans(seq, &wanted);
+    seq.all_tracks()
+        .filter(|t| !t.locked && t.sync_lock && !t.items.iter().any(|i| wanted.contains(&i.id)))
+        .filter(|t| spans.iter().any(|s| !track_range_empty(t, *s)))
+        .map(|t| track_label(seq, t.id))
+        .collect()
+}
+
+/// [`ripple_delete_items`] that goes on where another sync-locked track has a clip in the way, as `others` says.
+pub fn ripple_delete_items_with(seq: &mut Sequence, items: &[ClipId], others: InTheWay, ctx: &mut EditCtx) -> Result<Vec<TimeRange>> {
+    if ripple_delete_blockers(seq, items).is_empty() {
+        return ripple_delete_items(seq, items);
+    }
+    let wanted: HashSet<ClipId> = items.iter().copied().collect();
+    if let Some(missing) = items.iter().find(|c| seq.find_item(**c).is_none()) {
+        return Err(EditError::NoItem(*missing));
+    }
+    let affected: Vec<TrackId> = seq.all_tracks().filter(|t| !t.locked && t.items.iter().any(|i| wanted.contains(&i.id))).map(|t| t.id).collect();
+    let spans = ripple_delete_spans(seq, &wanted);
+    let mut work = seq.clone();
+    delete_items(&mut work, items);
+    for span in spans.iter().rev() {
+        match others {
+            InTheWay::Cut => {
+                extract(&mut work, &affected, *span, ctx);
+            }
+            InTheWay::Keep => {
+                for tr in work.all_tracks_mut().filter(|t| affected.contains(&t.id)) {
+                    shift_track_from(tr, span.end(), -span.duration);
+                }
+            }
+        }
+    }
+    *seq = work;
+    Ok(spans)
+}
+
 /// Close the gap containing `t` on a track (Ripple Delete on a gap).
 pub fn close_gap(seq: &mut Sequence, track: TrackId, t: Tick) -> Result<()> {
     let gap = closable_gap(seq, track, t)?;

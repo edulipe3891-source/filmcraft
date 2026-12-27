@@ -2348,9 +2348,17 @@ fn build() -> Vec<CommandSpec> {
             "Ripple Delete",
             ["Edit"],
             Some("Shift+Delete"),
-            r#"{"clips":[id]?,"clip":id?} (explicit clips work without a selection)"#,
+            r#"{"clips":[id]?,"clip":id?,"others":"cut"|"keep"?} (explicit clips work without a selection; others: when another sync-locked track has a clip in the way, cut the same stretch out of it or leave that track as it is; without it the edit is refused)"#,
             has_clip_or_caption_selection,
             |s, p| {
+                let others = match p.get("others") {
+                    None | Some(Value::Null) => None,
+                    Some(v) => Some(match v.as_str() {
+                        Some("cut") => edit::InTheWay::Cut,
+                        Some("keep") => edit::InTheWay::Keep,
+                        _ => return Err(bad("edit.rippleDelete", "`others` must be \"cut\" or \"keep\"")),
+                    }),
+                };
                 let target = target_clips_p(s, p, "edit.rippleDelete")?;
                 if target.is_none() && s.state.selection.is_empty() {
                     if s.state.caption_selection.is_empty()
@@ -2366,8 +2374,11 @@ fn build() -> Vec<CommandSpec> {
                     None => s.state.selection.clone(),
                 };
                 let caps = if clips_and_captions_selected(s, p) { s.state.caption_selection.clone() } else { Default::default() };
-                s.edit_sequence("Ripple Delete", |q, _, st| {
-                    let spans = edit::ripple_delete_items(q, &sel)?;
+                s.edit_sequence("Ripple Delete", |q, ctx, st| {
+                    let spans = match others {
+                        Some(others) => edit::ripple_delete_items_with(q, &sel, others, ctx)?,
+                        None => edit::ripple_delete_items(q, &sel)?,
+                    };
                     if st.ripple_sequence_markers {
                         for r in spans.iter().rev() {
                             crate::sequence_tools::ripple_markers(&mut q.markers, r.end(), -r.duration);
@@ -4599,6 +4610,7 @@ fn build() -> Vec<CommandSpec> {
     ]);
     v.extend(crate::presets::commands());
     v.extend(crate::motion::commands());
+    v.extend(crate::assistant::commands());
     v.extend(crate::export_tools::commands());
     v.extend(crate::transcript::commands());
     v.extend(crate::panels::commands());

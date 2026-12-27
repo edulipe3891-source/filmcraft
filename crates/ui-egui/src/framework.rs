@@ -62,6 +62,7 @@ fn install_runtime(ctx: &Context, spec: InstallSpec) {
         Err(error) => log::warn!("the UI runtime could not be installed: {error}"),
     }
     dialog_look(ctx);
+    crate::app::pointer_space::install(ctx);
 }
 
 /// Production's dialogs have no close x in their title: Escape and Cancel close them.
@@ -109,6 +110,7 @@ pub fn install(ctx: &Context, app_id: &str, services: HostServices, frame: Decis
         .frame(frame);
     embed::install(ctx, spec, &UiFonts::new(&I18nScripts))?;
     dialog_look(ctx);
+    crate::app::pointer_space::install(ctx);
     Ok(())
 }
 

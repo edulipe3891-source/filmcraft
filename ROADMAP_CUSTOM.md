@@ -10,7 +10,7 @@ Base: `storytold/filmcraft`, commit `4ef95a73`. Estados: concluído · em andame
 | 3 | Biblioteca completa de presets, importar/exportar, Motion Blur | implementado; aguardando o teste do usuário |
 | 4 | Motion Tracking 2D: painel, vínculo, confiança, suavização, correção | planejado |
 | 5 | Tracking planar, múltiplos rastreadores, recuperação após perda | planejado |
-| 6 | Provedor de IA modular, Antigravity CLI, isolamento | em andamento (o usuário pediu para fazer antes do tracking) |
+| 6 | Provedor de IA modular, Antigravity CLI, isolamento, painel de conversa | implementado; aguardando o teste do usuário |
 | 7 | Assistente contextual e base de conhecimento distribuível | planejado |
 | 8 | Orientação visual, vigia de clique, "assistir junto" | planejado |
 | 9 | Edição por IA com Aplicar / Cancelar / Desfazer | planejado |

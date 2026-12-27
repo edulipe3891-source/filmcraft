@@ -57,6 +57,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("keyframe", 2),
     ("effects", 2),
     ("audio", 2),
+    ("assistant", 2),
     ("captions", 2),
     ("speech", 2),
     ("tts", 2),

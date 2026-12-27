@@ -25,3 +25,11 @@
 - No programa real, com uma cópia do projeto de exemplos: abrir, aplicar curva, desfazer, refazer e salvar (arquivos iguais, fora o nome). Reprodução em 1/2, 5 s por exemplo: 0 quadros perdidos nos 7 na versão final; numa medição anterior o exemplo de Motion Blur perdeu 9 de 148.
 - Exportação dos exemplos (44 s, 1080p, 30 q/s, codificação por software): 157 s, com outras tarefas rodando no PC.
 - Entrega: pasta `../PhotoMesa` (fora do repositório), com `Exemplos/Exemplos PhotoMesa.fcproj` e `.mp4`. A cena de vídeo do Exemplo 7 é o padrão de barras coloridas do próprio programa.
+
+## 2026-12-27 — Fase 6 e dois consertos
+- Assistente IA: crate `filmcraft-assistant`, painel de conversa, histórico, resposta aos poucos, cancelar, Markdown. Desligado por padrão. Só responde; não edita, não vê imagem, não ouve som.
+- Isolamento com o `agy` 1.6.4 real: arquivo pessoal, terminal e escrita bloqueados (sem as travas, o mesmo teste leu o arquivo-isca). Comando, subagente e busca na web encerram a resposta no primeiro passo.
+- Consertado: Espaço não tocava depois de um clique em clipe, botão de faixa ou item do projeto. Vem do original.
+- Consertado: Excluir e fechar lacuna só recusava na barra de status quando outra faixa sincronizada tinha clipe no mesmo horário. Agora pergunta: cortar o trecho em todas as faixas ou fechar só na faixa.
+- Conferido na versão release com uma cópia do projeto do usuário: Espaço depois de 5 cliques diferentes; exclusão com A2 e A3 no caminho; desfazer.
+- Testes: engine 1500, edit 105, interface `--lib` 370, assistant 9 mais o teste com o `agy` real, todos aprovados. Interface `it`: FAILED. 956 passed; 5 failed; 4 ignored; 0 measured; 0 filtered out; finished in 715.32s; as falhas são as 5 já conhecidas de `transitions_ui` (vírgula decimal). Clippy, formatação, `xtask layers` e `xtask assets` sem erros. Não executado: `xtask wasm`.

@@ -59,6 +59,7 @@ pub mod project_views;
 pub(crate) mod recovery;
 pub mod reference;
 pub mod remix;
+pub(crate) mod ripple_delete;
 pub(crate) mod save_prompts;
 pub mod scopes;
 pub mod script;
@@ -216,6 +217,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, p: PanelKind, rect: egui:
         PanelKind::TextToSpeech => tts::show(app, ui),
         PanelKind::ProjectNotes => notes::show(app, ui),
         PanelKind::Motion => motion::show(app, ui),
+        PanelKind::Assistant => assistant::show(app, ui),
         other => {
             let text = tlf!("{panel} — coming in a later milestone", panel = crate::i18n::I18N.t(crate::i18n::lang(), other.title()));
             use craft::ui::contract::Show as _;
@@ -224,6 +226,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, p: PanelKind, rect: egui:
     }
 }
 
+pub mod assistant;
 pub(crate) mod motion;
 pub(crate) mod transcript_cache;
 

@@ -15,3 +15,7 @@
 - O PhotoMesa não se atualiza sozinho: o atualizador original instalaria o FilmCraft oficial por cima.
 - Só os textos em português do próprio programa dizem PhotoMesa; links, formato de projeto e outros idiomas continuam FilmCraft.
 - O executável ainda se chama `filmcraft.exe` por dentro; a cópia entregue é renomeada.
+- Assistente IA: não vê a imagem nem ouve o som; responde só com base na estrutura da edição. O resumo é enviado em cada pergunta.
+- Assistente IA: busca na web e criação de subagentes não são cobertas pelas regras de negação do `agy`; quem as interrompe é a terceira trava, no primeiro passo. O `agy` pode já ter iniciado esse passo quando é encerrado.
+- Painel solto em janela própria: a correção do Espaço vale só para a janela principal.
+- Excluir e fechar lacuna em um espaço vazio selecionado continua recusando quando outra faixa tem clipe no caminho; a pergunta aparece só para clipes.

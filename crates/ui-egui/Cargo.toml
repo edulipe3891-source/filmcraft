@@ -41,6 +41,7 @@ craft = { workspace = true, features = [
 craft-ui = { workspace = true }
 # Kept for readers not yet migrated: direct `craft_behavior::` paths; remove when they migrate
 craft-behavior = { workspace = true }
+filmcraft-assistant = { workspace = true }
 filmcraft-time = { workspace = true }
 filmcraft-geom = { workspace = true }
 filmcraft-color = { workspace = true }

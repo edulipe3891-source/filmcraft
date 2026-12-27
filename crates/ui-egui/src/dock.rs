@@ -42,13 +42,15 @@ pub enum PanelKind {
     ProjectNotes,
     /// PhotoMesa: curves and paths for keyframes.
     Motion,
+    /// PhotoMesa: the chat with Gemini.
+    Assistant,
     /// An extra bin panel opened from the Project panel, numbered by the panel's own counter; it
     /// is not in `ALL`.
     Bin(u32),
 }
 
 impl PanelKind {
-    pub const ALL: [PanelKind; 30] = [
+    pub const ALL: [PanelKind; 31] = [
         PanelKind::Project,
         PanelKind::MediaBrowser,
         PanelKind::Libraries,
@@ -79,6 +81,7 @@ impl PanelKind {
         PanelKind::Timecode,
         PanelKind::ProjectNotes,
         PanelKind::Motion,
+        PanelKind::Assistant,
     ];
     pub fn title(self) -> &'static str {
         display_name(self.context_name())
@@ -116,6 +119,7 @@ impl PanelKind {
             PanelKind::Timecode => "Timecode",
             PanelKind::ProjectNotes => "Project Notes",
             PanelKind::Motion => "Motion",
+            PanelKind::Assistant => "AI Assistant",
             PanelKind::Bin(_) => "Bin",
         }
     }
@@ -910,7 +914,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
                 hsplit(
                     Ratio(0.6),
                     tabs(&[Program], 0),
-                    tabs(&[LumetriColor, EssentialGraphics, EssentialSound, TextToSpeech, Properties, Motion, AudioTrackMixer], 0),
+                    tabs(&[LumetriColor, EssentialGraphics, EssentialSound, TextToSpeech, Properties, Motion, Assistant, AudioTrackMixer], 0),
                 ),
             ),
             hsplit(Ratio(0.26), tabs(&[Project, MediaBrowser, Libraries, Info, Effects, Markers, History], 0), bottom_editing()),
@@ -922,7 +926,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             hsplit(
                 Ratio(0.72),
                 hsplit(Ratio(0.5), tabs(&[Source, EffectControls, AudioClipMixer, Metadata], 0), tabs(&[Program], 0)),
-                tabs(&[Properties, Motion, EssentialGraphics, Text], 0),
+                tabs(&[Properties, Motion, Assistant, EssentialGraphics, Text], 0),
             ),
             hsplit(Ratio(0.29), tabs(&[Project, MediaBrowser, Libraries, Info, Effects, Markers, History], 0), bottom_editing()),
         ),

@@ -12,6 +12,7 @@ pub(crate) mod gpu_scopes;
 mod input;
 mod keys;
 mod playback;
+pub(crate) mod pointer_space;
 mod prefs;
 mod textures;
 mod window;
@@ -48,6 +49,7 @@ impl FilmcraftApp {
         Self {
             session,
             script_practice: None,
+            assistant: Default::default(),
             fired: Vec::new(),
             cut_chords: [false; 2],
             edit_marks: Default::default(),
@@ -384,6 +386,7 @@ impl FilmcraftApp {
         self.frames.set_context(ctx);
         self.frames.pump(std::time::Duration::from_millis(if self.playback.playing { 24 } else { 40 }));
         self.session.poll_persistence();
+        crate::panels::assistant::poll(self, ctx);
         panels::trim_monitor::advance_at(self, now);
         if self.session.trim_play.active() {
             ctx.request_repaint();
@@ -556,6 +559,7 @@ impl eframe::App for FilmcraftApp {
     /// (`WindowInput::Dropped`).
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         crate::framework::before_input(ctx, self);
+        pointer_space::allow(ctx, self.ui.mode == crate::state::Mode::Edit && !self.dialog_open(ctx));
         self.cut_chords = [self.cut_chords[1], keys::is_cut_chord(&raw_input.events)];
         self.native_window_focused = Some(raw_input.focused);
         crate::framework::restore_dropped_paste_press(ctx, raw_input);
