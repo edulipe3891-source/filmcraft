@@ -396,6 +396,9 @@ impl Prepared {
     pub fn new(g: Gray) -> Self {
         Self { levels: g.pyramid() }
     }
+    pub(crate) fn levels(&self) -> &[Gray] {
+        &self.levels
+    }
     pub fn base(&self) -> &Gray {
         &self.levels[0]
     }

@@ -42,6 +42,8 @@ pub enum PanelKind {
     ProjectNotes,
     /// PhotoMesa: curves and paths for keyframes.
     Motion,
+    /// PhotoMesa: motion trackers.
+    Tracking,
     /// PhotoMesa: the chat with Gemini.
     Assistant,
     /// An extra bin panel opened from the Project panel, numbered by the panel's own counter; it
@@ -50,7 +52,7 @@ pub enum PanelKind {
 }
 
 impl PanelKind {
-    pub const ALL: [PanelKind; 31] = [
+    pub const ALL: [PanelKind; 32] = [
         PanelKind::Project,
         PanelKind::MediaBrowser,
         PanelKind::Libraries,
@@ -81,6 +83,7 @@ impl PanelKind {
         PanelKind::Timecode,
         PanelKind::ProjectNotes,
         PanelKind::Motion,
+        PanelKind::Tracking,
         PanelKind::Assistant,
     ];
     pub fn title(self) -> &'static str {
@@ -119,6 +122,7 @@ impl PanelKind {
             PanelKind::Timecode => "Timecode",
             PanelKind::ProjectNotes => "Project Notes",
             PanelKind::Motion => "Motion",
+            PanelKind::Tracking => "Motion Tracking",
             PanelKind::Assistant => "AI Assistant",
             PanelKind::Bin(_) => "Bin",
         }
@@ -864,7 +868,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
                 hsplit(Ratio(0.5), tabs(&[Source, EffectControls, AudioClipMixer], 1), tabs(&[Program], 0)),
                 hsplit(Ratio(0.3), tabs(&[Project, MediaBrowser, Info, Markers, History], 0), bottom_editing()),
             ),
-            vsplit(Ratio(0.5), tabs(&[Effects], 0), tabs(&[Motion, EssentialGraphics], 0)),
+            vsplit(Ratio(0.5), tabs(&[Effects], 0), tabs(&[Motion, Tracking, EssentialGraphics], 0)),
         ),
         "Audio" => hsplit(
             Ratio(0.8),
@@ -914,7 +918,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
                 hsplit(
                     Ratio(0.6),
                     tabs(&[Program], 0),
-                    tabs(&[LumetriColor, EssentialGraphics, EssentialSound, TextToSpeech, Properties, Motion, Assistant, AudioTrackMixer], 0),
+                    tabs(&[LumetriColor, EssentialGraphics, EssentialSound, TextToSpeech, Properties, Motion, Tracking, Assistant, AudioTrackMixer], 0),
                 ),
             ),
             hsplit(Ratio(0.26), tabs(&[Project, MediaBrowser, Libraries, Info, Effects, Markers, History], 0), bottom_editing()),
@@ -926,7 +930,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             hsplit(
                 Ratio(0.72),
                 hsplit(Ratio(0.5), tabs(&[Source, EffectControls, AudioClipMixer, Metadata], 0), tabs(&[Program], 0)),
-                tabs(&[Properties, Motion, Assistant, EssentialGraphics, Text], 0),
+                tabs(&[Properties, Motion, Tracking, Assistant, EssentialGraphics, Text], 0),
             ),
             hsplit(Ratio(0.29), tabs(&[Project, MediaBrowser, Libraries, Info, Effects, Markers, History], 0), bottom_editing()),
         ),

@@ -139,6 +139,7 @@ impl FilmcraftApp {
                 PanelKind::LumetriColor | PanelKind::EssentialGraphics | PanelKind::EssentialSound | PanelKind::Properties => PanelKind::Program,
                 PanelKind::Source
                 | PanelKind::Motion
+                | PanelKind::Tracking
                 | PanelKind::Assistant
                 | PanelKind::EffectControls
                 | PanelKind::AudioClipMixer

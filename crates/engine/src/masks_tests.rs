@@ -185,13 +185,18 @@ fn texture(u: f64, v: f64) -> f64 {
 }
 
 /// Ground-truth pose of the disc at frame `k`: translation, 1.5°/frame rotation, +1 %/frame scale.
-fn truth(k: f64) -> filmcraft_geom::Affine {
+pub(crate) fn truth(k: f64) -> filmcraft_geom::Affine {
     filmcraft_geom::Affine::motion(
         filmcraft_geom::Vec2::new(120.0 + 3.0 * k, 110.0 + 1.2 * k),
         filmcraft_geom::Vec2::new(1.0 + 0.01 * k, 1.0 + 0.01 * k),
         1.5 * k,
         filmcraft_geom::Vec2::ZERO,
     )
+}
+
+thread_local! {
+    /// The frames of `Moving` in which something else is in front of the disc.
+    pub(crate) static COVERED: std::cell::RefCell<std::ops::Range<i64>> = const { std::cell::RefCell::new(0..0) };
 }
 
 impl filmcraft_media::MediaSource for Moving {
@@ -202,6 +207,7 @@ impl filmcraft_media::MediaSource for Moving {
         let rate = filmcraft_time::FrameRate::FPS_24;
         let k = rate.frame_at(req.time) as f64;
         let inv = truth(k).inverse().unwrap();
+        let covered = COVERED.with_borrow(|c| c.contains(&(k as i64)));
         let (w, h) = (320usize, 240usize);
         let mut px = vec![0u8; w * h * 4];
         for y in 0..h {
@@ -210,7 +216,13 @@ impl filmcraft_media::MediaSource for Moving {
                 for (ox, oy) in [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)] {
                     let p = filmcraft_geom::Vec2::new(x as f64 + ox, y as f64 + oy);
                     let o = inv.apply(p);
-                    acc += if o.length() < 70.0 { texture(o.x + 200.0, o.y + 300.0) } else { 0.25 + 0.1 * texture(p.x * 0.5 + 900.0, p.y * 0.5) };
+                    acc += if covered && p.y > 40.0 {
+                        texture(p.x + 3000.0, p.y + 40.0)
+                    } else if o.length() < 70.0 {
+                        texture(o.x + 200.0, o.y + 300.0)
+                    } else {
+                        0.25 + 0.1 * texture(p.x * 0.5 + 900.0, p.y * 0.5)
+                    };
                 }
                 let v = (acc / 4.0 * 255.0).round() as u8;
                 px[(y * w + x) * 4..][..4].copy_from_slice(&[v, v, v, 255]);
@@ -223,7 +235,7 @@ impl filmcraft_media::MediaSource for Moving {
     }
 }
 
-fn tracking_session() -> (Session, ClipId) {
+pub(crate) fn tracking_session() -> (Session, ClipId) {
     use filmcraft_media::MediaSource;
     let rate = filmcraft_time::FrameRate::FPS_24;
     let g = filmcraft_media::generators::GeneratorSource::new(

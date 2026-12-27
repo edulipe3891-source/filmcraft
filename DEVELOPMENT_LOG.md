@@ -33,3 +33,11 @@
 - Consertado: Excluir e fechar lacuna só recusava na barra de status quando outra faixa sincronizada tinha clipe no mesmo horário. Agora pergunta: cortar o trecho em todas as faixas ou fechar só na faixa.
 - Conferido na versão release com uma cópia do projeto do usuário: Espaço depois de 5 cliques diferentes; exclusão com A2 e A3 no caminho; desfazer.
 - Testes: engine 1500, edit 105, interface `--lib` 370, assistant 9 mais o teste com o `agy` real, todos aprovados. Interface `it`: FAILED. 956 passed; 5 failed; 4 ignored; 0 measured; 0 filtered out; finished in 715.32s; as falhas são as 5 já conhecidas de `transitions_ui` (vírgula decimal). Clippy, formatação, `xtask layers` e `xtask assets` sem erros. Não executado: `xtask wasm`.
+
+## 2026-12-27 — Fase 4 (rastreamento 2D) e atividade no Discord
+- Rastreamento de posição, tamanho e rotação: região desenhada na imagem, para a frente, para trás e quadro a quadro, em segundo plano com progresso e tempo restante, pausar, continuar, cancelar, confiança, trajeto, correção arrastando, suavização, vários rastreadores por clipe, vínculo com clipes e máscaras, mosaico e desfoque.
+- Medido na versão release com vídeos H.264 1080p de movimento conhecido: placa andando e mudando de tamanho por 10 s, erro médio 2,0 px e máximo 3,5 px, 36 quadros/s; placa a até 78 px por quadro, erro médio 1,5 px e máximo 3,2 px. Vídeos artificiais; ainda não medido com gravação real de câmera.
+- Corrigido nesse teste: quando algo cobria o objeto, o rastreador passava a seguir o que cobriu, com confiança alta. Agora para e avisa.
+- Exemplo: `../PhotoMesa/Exemplos/Rastreamento.fcproj`. Reproduzido por 4 s: 0 quadros perdidos.
+- Discord: conexão e recusa de um ID inexistente testadas com o Discord real. A exibição no perfil não foi testada: falta o Application ID do usuário.
+- Testes: project 122, edit 105, render 367, engine 1508, todos aprovados. Interface `it`: 958 aprovados e as 5 falhas conhecidas de `transitions_ui`. `--lib` da interface: 371 aprovados e 1 falha (faltava a dica do item de menu do Discord), consertada; depois do conserto foram repetidos os testes de menus, links, tradução, painéis e rastreamento, todos aprovados. Clippy, formatação, `xtask layers` e `xtask assets` sem erros. Não executado: `xtask wasm`.

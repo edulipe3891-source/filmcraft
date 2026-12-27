@@ -8,7 +8,13 @@
 - [x] Rodar os testes de interface (`filmcraft-ui-egui`) (feito junto com as fases 2 e 3, não antes; resultados no registro).
 
 ## Aguardando o usuário
-- [ ] Testar o PhotoMesa (fases 2, 3 e 6) e autorizar a próxima fase.
+- [ ] Testar o rastreamento (fase 4) e autorizar a próxima fase.
+- [ ] Criar o aplicativo PhotoMesa em discord.com/developers/applications e colar o Application ID em Ajuda ▸ Atividade no Discord. Só então dá para provar que a atividade aparece.
+
+## Rastreamento, para a fase 5
+- [ ] Superfície plana (perspectiva, com Corner Pin).
+- [ ] Recuperar o objeto depois de uma perda longa (hoje: até 7 quadros).
+- [ ] Rodar vários rastreadores com um botão.
 
 ## Melhorias possíveis nas fases 2 e 3
 - [ ] Alças do trajeto arrastáveis direto no monitor (hoje: reto, suave, arco e curvatura).

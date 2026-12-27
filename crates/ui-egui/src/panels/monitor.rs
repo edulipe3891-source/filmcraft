@@ -305,6 +305,7 @@ fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePas
         runtime_mut(app, which).drag_tool.payload = payload;
     }
     let path = if which == Which::Program && !reference && !cinema && !armed { crate::panels::motion_path::path(app) } else { None };
+    let tracking = if which == Which::Program && !reference && !cinema && !armed { crate::panels::tracking_monitor::scene(app, ui.ctx()) } else { None };
     let mut hosted = None;
     let mut background = false;
     let mut source_double_click = false;
@@ -342,6 +343,10 @@ fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePas
                             hosted = Some(ToolHost::new().run(ui, &pass, tool));
                         }
                         crate::panels::masks::pen_holds_deletes(app, ui.ctx(), pass.id);
+                    } else if tracking.is_some()
+                        && let Some(tool) = crate::panels::tracking_monitor::tool(app, ui, &pass)
+                    {
+                        hosted = Some(ToolHost::new().run(ui, &pass, tool));
                     } else if app.ui.tool == crate::state::Tool::Hand {
                         let tool = runtime_mut(app, which).hand_tool.get_or_insert_with(|| HandTool::new(navigation));
                         hosted = Some(ToolHost::new().run(ui, &pass, tool));
@@ -358,6 +363,8 @@ fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePas
                     }
                 }
             }
+            let region_tool = tracking.as_ref().map(|_| app.tracking.tool.clone());
+            let mut region = None;
             // the motion path's keyframe squares, registered for automation once the picture is painted
             let mut path_keys: Vec<(Rect, String)> = Vec::new();
             // The picture's rectangle on screen, captured from the same quad that paints it: the
@@ -375,6 +382,9 @@ fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePas
                 if let Some(path) = &path {
                     path_keys = path.paint(painter, &view);
                 }
+                if let (Some(scene), Some(tool)) = (&tracking, &region_tool) {
+                    region = crate::panels::tracking_monitor::paint(scene, tool, painter, &view);
+                }
             });
             let key = if reference { "program.compare.reference".to_owned() } else { format!("{prefix}.picture") };
             let mut raster = RasterDisplay::painted(tl!("Picture"), size, paint).automation_key(key).picture();
@@ -382,6 +392,9 @@ fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePas
                 raster = raster.checkerboard(Checker::new());
             }
             raster.show_at(ui, body.rect);
+            if let Some(rect) = region {
+                crate::automation::access_region(ui, "program.tracker", rect, "tracked region");
+            }
             for (rect, id) in path_keys {
                 crate::automation::access_region(ui, &id, rect, "motion path keyframe");
             }
@@ -422,6 +435,7 @@ fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePas
         if which == Which::Program && !armed {
             crate::panels::masks::pen_events(app);
             crate::panels::graphics::finish(app);
+            crate::panels::tracking_monitor::finish(app);
         }
         if source_double_click {
             app.ui.status = name.to_owned();

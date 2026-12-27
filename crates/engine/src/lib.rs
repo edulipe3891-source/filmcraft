@@ -80,6 +80,7 @@ pub mod speech_models;
 pub mod stabilizer;
 pub mod still_migration;
 pub mod sync;
+pub mod tracking;
 pub mod transcript;
 pub mod transcript_cache;
 pub mod transcript_export;
@@ -587,6 +588,9 @@ pub struct EditorState {
     /// The mask being edited on the Program monitor (Effect Controls selection).
     #[serde(default)]
     pub selected_mask: Option<masks::MaskSel>,
+    /// The motion tracker in use (PhotoMesa).
+    #[serde(default)]
+    pub selected_tracker: Option<tracking::TrackerSel>,
     /// The effect selected in Effect Controls (its header or one of its properties): Motion and
     /// Transform show their handles on the Program monitor. Selecting a mask clears it, and
     /// selecting an effect clears the mask selection.
@@ -727,6 +731,9 @@ pub struct Session {
     pub media_jobs: Vec<proxies::PendingJob>,
     /// Mask tracking jobs whose keyframes are still being written.
     pub mask_jobs: Vec<masks::PendingTrack>,
+    pub tracking_jobs: Vec<tracking::PendingTracking>,
+    /// How the last run of each tracker ended.
+    pub tracking_notes: Vec<(tracking::TrackerSel, tracking::Outcome)>,
     /// Scene Edit Detection jobs whose results are applied when they finish.
     pub scene_jobs: Vec<scene_detect::PendingScene>,
     /// Warp Stabilizer analyses still running (the effect's Stabilize button).
@@ -921,6 +928,8 @@ impl Session {
             offline: Default::default(),
             media_jobs: Vec::new(),
             mask_jobs: Vec::new(),
+            tracking_jobs: Vec::new(),
+            tracking_notes: Vec::new(),
             scene_jobs: Vec::new(),
             stabilizer_jobs: Vec::new(),
             pending_reads: Default::default(),
@@ -1036,6 +1045,7 @@ impl Session {
     pub fn poll_persistence(&mut self) {
         proxies::poll(self);
         masks::poll(self);
+        tracking::poll(self);
         scene_detect::poll(self);
         stabilizer::poll(self);
         self.poll_reads();
@@ -1154,6 +1164,9 @@ impl Session {
         // `poll_persistence`: apply background mask tracking before each command (#3302)
         if self.exec_depth == 0 && !self.mask_jobs.is_empty() {
             masks::poll(self);
+        }
+        if self.exec_depth == 0 && !self.tracking_jobs.is_empty() {
+            tracking::poll(self);
         }
         // Likewise, a finished Warp Stabilizer analysis is saved into the project before the
         // next headless command (e.g. `jobs.list`, then `file.save`), not only on a UI frame.
@@ -1672,6 +1685,11 @@ impl Session {
                 self.state.selected_mask = None;
             }
         }
+        if let Some(t) = self.state.selected_tracker
+            && !self.active_sequence().and_then(|q| q.find_item(t.clip)).is_some_and(|(_, it)| it.trackers.iter().any(|x| x.id == t.tracker))
+        {
+            self.state.selected_tracker = None;
+        }
         if let Some(e) = &self.state.selected_effect
             && self.active_sequence().and_then(|q| q.find_item(e.clip)).and_then(|(_, it)| e.index(&it.effects)).is_none()
         {
@@ -2039,6 +2057,8 @@ mod tests;
 mod timeline_move_tests;
 #[cfg(test)]
 mod track_params_tests;
+#[cfg(test)]
+mod tracking_tests;
 #[cfg(test)]
 mod transcript_cache_tests;
 #[cfg(test)]

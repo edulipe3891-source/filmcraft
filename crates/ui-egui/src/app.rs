@@ -88,6 +88,7 @@ impl FilmcraftApp {
             mask_pen: None,
             eyedropper: Default::default(),
             graphics_tools: Default::default(),
+            tracking: Default::default(),
             theme,
             catalog_cache: None,
             command_states: craft::ui::contract::Tracked::new(Default::default()),

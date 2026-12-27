@@ -64,6 +64,7 @@ pub fn menu_hint(command: &str) -> Option<String> {
             "help.systemCompatibilityReport" => tl!("Shows a report on this computer."),
             "help.systemInfo" => tl!("Shows this computer's details to copy into a bug report."),
             "app.about" => tl!("Shows the version, community links and credits in a FilmCraft window."),
+            "discord.activity" => tl!("Shows on your Discord profile that you are editing."),
             "app.checkForUpdates" => tl!("Looks for a newer FilmCraft release and offers to update."),
             _ => return None,
         }

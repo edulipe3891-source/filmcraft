@@ -38,10 +38,19 @@ Efeito `motion_blur` (Blur & Sharpen), um por clipe. `crates/render/src/motion_b
 - `app/pointer_space.rs`: plugin do egui registrado depois do runtime. O framework deixa o teclado no último item clicado, e lá o Espaço ativava esse item. Se o foco veio do mouse, o plugin solta o foco enquanto o Espaço está apertado, para o atalho rodar, e o devolve depois. Se veio do Tab, o Espaço continua sendo do controle. Só age no modo Editar, sem diálogo aberto e fora de campos de texto.
 - `edit.rippleDelete` aceita `others: "cut" | "keep"` (`ripple_delete_items_with`, no crate `edit`). Sem ele, recusa como no original. A interface pergunta em `panels/ripple_delete.rs`; CLI e IA passam o parâmetro.
 
-## Tracking (fases 4 e 5)
+## Rastreamento 2D (fase 4) — implementado
+- Dados: `crates/project/src/tracker.rs`. `TrackItem.trackers` (campo opcional; o original o ignora e o apaga ao salvar). Medidas por quadro da mídia, em pixels do clipe: centro, tamanho, rotação, confiança, manual. Suavização e correção manual são calculadas ali; suavizar não altera as medidas.
+- Um passo: `crates/render/src/follow.rs`. Usa `track.rs` e confere a semelhança da imagem; se falhar ou destoar (salto, borrão), procura em volta, só posição.
+- Comandos `tracking.*` e o trabalho em segundo plano: `crates/engine/src/tracking.rs`. Cada quadro é medido contra o último em que o objeto foi reconhecido, nunca contra um quadro duvidoso, e conferido com uma imagem mais antiga (a cada 12 quadros): sem isso o rastreador passava a seguir o que cobria o objeto. 8 quadros seguidos sem reconhecer encerram o rastreio.
+- `tracking.apply` grava keyframes comuns no Movimento do clipe ou no caminho de uma máscara (mantém só os necessários). **Não é vínculo vivo**: depois de corrigir, vincular de novo. `tracking.censor` cria mosaico ou desfoque com máscara que segue.
+- Interface: `panels/tracking.rs` (painel) e `panels/tracking_monitor.rs` (região, trajeto e arraste na imagem; só age com o painel aberto e o cursor sobre a região).
 
-- Reaproveitar `track.rs`. Confiança a partir de pontos rastreados, inliers e erro ida-e-volta. Planar: homografia, com Corner Pin como destino.
-- Dados de tracking compartilhados (`Arc`) para não multiplicar memória no histórico de desfazer.
+## Rastreamento planar (fase 5) — planejado
+- Homografia sobre os mesmos pontos, com Corner Pin como destino.
+
+## Atividade no Discord — implementada, exibição não comprovada
+- `crates/engine/src/discord.rs` guarda liga/desliga e o Application ID (`discord.json`). `crates/ui-egui/src/presence.rs` fala com o Discord local pelo canal `discord-ipc-0`, numa thread própria. Não usa token nem Client Secret e não envia nome de projeto ou arquivo.
+- Testado com o Discord real: a conexão abre e um ID inexistente é recusado. A exibição no perfil só pode ser testada com o ID do usuário.
 
 ## IA — implementado na fase 6
 - `crates/assistant`: `Provider` (trait), `antigravity.rs` (Gemini pelo `agy` oficial, com o login do usuário) e leitor de Markdown. Outro provedor entra implementando `Provider`.

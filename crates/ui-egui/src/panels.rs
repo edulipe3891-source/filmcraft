@@ -78,6 +78,8 @@ pub mod timeline_automation;
 pub mod timeline_volume;
 pub mod tools;
 pub(crate) mod track_dialogs;
+pub(crate) mod tracking;
+pub(crate) mod tracking_monitor;
 pub mod transcript_export;
 pub mod transform_handles;
 pub mod transition_controls;
@@ -219,6 +221,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, p: PanelKind, rect: egui:
         PanelKind::TextToSpeech => tts::show(app, ui),
         PanelKind::ProjectNotes => notes::show(app, ui),
         PanelKind::Motion => motion::show(app, ui),
+        PanelKind::Tracking => tracking::show(app, ui),
         PanelKind::Assistant => assistant::show(app, ui),
         other => {
             let text = tlf!("{panel} — coming in a later milestone", panel = crate::i18n::I18N.t(crate::i18n::lang(), other.title()));

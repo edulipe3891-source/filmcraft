@@ -301,6 +301,8 @@ pub struct FilmcraftApp {
     pub(crate) mask_pen: Option<panels::masks::MaskPen>,
     /// The armed eyedropper.
     pub(crate) eyedropper: panels::eyedropper::EyedropperSession,
+    /// The Motion Tracking panel and its tool on the picture.
+    pub(crate) tracking: panels::tracking::TrackingUi,
     /// The graphics tools' state.
     pub(crate) graphics_tools: panels::graphics::GraphicsTools,
     /// The suite's theme store.

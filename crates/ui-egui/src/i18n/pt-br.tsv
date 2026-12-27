@@ -3490,7 +3490,7 @@
 	New Color Matte	Novo matte de cor
 	Color Matte Color	Cor do matte de cor
 	Color:	Cor:
-	 · {time} left	 · faltam {time}
+	 · {time} left	 faltam {time}
 	Discard take	Descartar tomada
 	Voice-over take discarded	Tomada de narração descartada
 	Binary assets added	Recursos binários adicionados
@@ -3830,3 +3830,51 @@
 	Waiting for the Discord app on this computer.	Esperando o aplicativo do Discord neste computador.
 	Discord does not know this Application ID.	O Discord não conhece este ID.
 	Showing on your profile.	Aparecendo no seu perfil.
+	Motion Tracking	Rastreamento de Movimento
+	Select a video clip in the timeline to track something in it.	Selecione um clipe de vídeo na linha do tempo para rastrear algo nele.
+	New Tracker	Novo rastreador
+	Track the Selected Clip	Rastrear o clipe selecionado
+	Drag a box around the object on the Program monitor, or click on it.	Arraste uma caixa em volta do objeto na imagem do Programa, ou clique nele.
+	Put the playhead on the clip to see and move the region.	Coloque o cursor de reprodução sobre o clipe para ver e mover a região.
+	Click New Tracker, then draw a box around what you want to follow.	Clique em Novo rastreador e desenhe uma caixa em volta do que você quer seguir.
+	Tracker	Rastreador
+	What to measure	O que medir
+	Frame {n} of {total}	Quadro {n} de {total}
+	{m} min {s} s left	faltam {m} min {s} s
+	{s} s left	faltam {s} s
+	Pause	Pausar
+	Cancel and Discard	Cancelar e descartar
+	◀ Track Back	◀ Rastrear para trás
+	◀ 1 Frame	◀ 1 quadro
+	1 Frame ▶	1 quadro ▶
+	Track Forward ▶	Rastrear para a frente ▶
+	Continue From the Last Frame	Continuar do último quadro
+	Tracked {n} frame(s).	{n} quadro(s) rastreado(s).
+	Stopped after {n} frame(s).	Parado depois de {n} quadro(s).
+	Lost after {n} frame(s): {why}. Go to the last frame, drag the region onto the object and track again.	Perdido depois de {n} quadro(s): {why}. Vá ao último quadro, arraste a região até o objeto e rastreie de novo.
+	a frame can't be read	um quadro não pôde ser lido
+	not enough detail inside the region	não há detalhes suficientes dentro da região
+	it left the picture	ele saiu da imagem
+	it was covered or changed too much	ele foi coberto ou mudou demais
+	Confidence here: {here}%. Doubtful frames: {n} of {total}.	Confiança aqui: {here}%. Quadros duvidosos: {n} de {total}.
+	Go to the Least Sure Frame	Ir ao quadro menos confiável
+	Clear Tracking	Limpar rastreamento
+	Wrong place? Drag the region on the picture to where it should be: the frames around it follow.	Lugar errado? Arraste a região na imagem até onde deveria estar: os quadros em volta acompanham.
+	Smoothing	Suavização
+	To link something, put a text, image or video on a track above, at the same time.	Para vincular algo, coloque um texto, imagem ou vídeo em uma trilha acima, no mesmo momento.
+	What follows it	O que vai seguir
+	Size too	Tamanho também
+	Rotation too	Rotação também
+	Link From This Frame	Vincular a partir deste quadro
+	It keeps the place it has now against the object. This writes keyframes over its old ones; after a correction, link again.	Ele mantém a posição que tem agora em relação ao objeto. Isto grava keyframes no lugar dos antigos; depois de uma correção, vincule de novo.
+	Hide with	Esconder com
+	Hide the Region	Esconder a região
+	Delete Tracker	Excluir rastreador
+	Linked: {n} keyframe(s).	Vinculado: {n} keyframe(s).
+	Add Tracker	Adicionar rastreador
+	Change Tracker	Alterar rastreador
+	Track Motion	Rastrear movimento
+	Correct Tracking	Corrigir rastreamento
+	Link to Tracker	Vincular ao rastreador
+	Censor Tracked Region	Esconder região rastreada
+	Shows on your Discord profile that you are editing.	Mostra no seu perfil do Discord que você está editando.

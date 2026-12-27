@@ -68,6 +68,8 @@ mod sequence;
 mod settings;
 mod source;
 mod track;
+mod tracker;
+pub use tracker::{TrackSample, Tracker};
 mod view;
 
 pub use item::{
@@ -553,6 +555,7 @@ impl Project {
             source_channels,
             audio_stream: 0,
             graphic: source_graphic.and_then(|sg| sg.meta.map(Box::new)),
+            trackers: Vec::new(),
         })
     }
 

@@ -6,15 +6,17 @@ Base: `storytold/filmcraft`, commit `4ef95a73`. Estados: concluído · em andame
 |---|---|---|
 | 0 | Análise da arquitetura | concluído |
 | 1 | Ambiente, compilação e testes do original | concluído (o usuário pediu que o teste fosse feito por ele) |
-| 2 | Curvas nativas, padrão de keyframe novo, painel Motion, editor de curvas | implementado; aguardando o teste do usuário |
-| 3 | Biblioteca completa de presets, importar/exportar, Motion Blur | implementado; aguardando o teste do usuário |
-| 4 | Motion Tracking 2D: painel, vínculo, confiança, suavização, correção | planejado |
+| 2 | Curvas nativas, padrão de keyframe novo, painel Motion, editor de curvas | concluído |
+| 3 | Biblioteca completa de presets, importar/exportar, Motion Blur | concluído |
+| 4 | Motion Tracking 2D: painel, vínculo, confiança, suavização, correção | implementado; aguardando o teste do usuário |
 | 5 | Tracking planar, múltiplos rastreadores, recuperação após perda | planejado |
-| 6 | Provedor de IA modular, Antigravity CLI, isolamento, painel de conversa | implementado; aguardando o teste do usuário |
+| 6 | Provedor de IA modular, Antigravity CLI, isolamento, painel de conversa | concluído (testado pelo usuário) |
 | 7 | Assistente contextual e base de conhecimento distribuível | planejado |
 | 8 | Orientação visual, vigia de clique, "assistir junto" | planejado |
 | 9 | Edição por IA com Aplicar / Cancelar / Desfazer | planejado |
 | 10 | Otimização, testes, correções | planejado |
+
+Fora das fases: atividade no Discord, implementada; só aparece depois que o usuário criar o aplicativo dele e colar o Application ID.
 
 Futuro: rastreamento de câmera 3D.
 
@@ -40,3 +42,4 @@ Futuro: rastreamento de câmera 3D.
 - Ícone: coruja com fundo verde-azulado, sem o selo laranja.
 - Instalação do Antigravity CLI autorizada; o login é feito pelo usuário.
 - **Botão único de participação:** ligado, o Gemini pode comentar por iniciativa própria; desligado, só responde quando perguntado.
+- Discord: frase "Editando um vídeo", com o tempo de programa aberto e o que está fazendo (editando, exportando, parado). Nunca o nome do projeto. O verbo ("Jogando") é do Discord e não muda.
