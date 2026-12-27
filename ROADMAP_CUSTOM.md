@@ -1,0 +1,35 @@
+# Roadmap — FilmCraft Custom Edition
+
+Base: `storytold/filmcraft`, commit `4ef95a73`. Estados: concluído · em andamento · planejado.
+
+| Fase | Conteúdo | Estado |
+|---|---|---|
+| 0 | Análise da arquitetura | concluído |
+| 1 | Ambiente, compilação e testes do original | em andamento |
+| 2 | Curvas nativas, padrão de keyframe novo, painel Motion, editor de curvas | planejado |
+| 3 | Biblioteca completa de presets, importar/exportar, Motion Blur | planejado |
+| 4 | Motion Tracking 2D: painel, vínculo, confiança, suavização, correção | planejado |
+| 5 | Tracking planar, múltiplos rastreadores, recuperação após perda | planejado |
+| 6 | Provedor de IA modular, Antigravity CLI, isolamento | planejado |
+| 7 | Assistente contextual e base de conhecimento distribuível | planejado |
+| 8 | Orientação visual, vigia de clique, "assistir junto" | planejado |
+| 9 | Edição por IA com Aplicar / Cancelar / Desfazer | planejado |
+| 10 | Otimização, testes, correções | planejado |
+
+Futuro: rastreamento de câmera 3D.
+
+## Decisões do usuário (2026-12-27)
+
+- Curvas gravadas como **curva nativa** (2 keyframes, editável), não como vários keyframes.
+- Interpolação de keyframes novos **configurável, começando em Smooth**. Projetos antigos não mudam.
+- Rastrear de tudo, principalmente o que passa na frente da câmera durante a gravação: rosto/cabeça, placas/censura, superfícies planas, movimento rápido.
+- Conta **Google AI Pro**. Por enquanto só Gemini.
+- O usuário tem uma API paga de outra IA, reservada a um servidor. Só pode ser usada quando o Gemini estiver esgotado **e** depois de ele apertar um botão. Nunca ativar automaticamente.
+- Código: fork no GitHub do usuário (público).
+- Parar ao fim de cada fase e avisar o usuário.
+- Ideia nova, "assistir junto": o Gemini acompanha o vídeo (quadros e áudio) e comenta ou pergunta conforme o pedido.
+- Ideia nova, vigia de clique: a IA destaca um botão e já deixa pronta a resposta para quando o usuário clicar; se ele fizer outra coisa, espera ou se desativa sem consumir.
+- E-mail dos commits: o pessoal do usuário, já configurado no Git; ele sabe que ficará público.
+- Fork criado pelo GitHub CLI (`gh`), com login feito por ele no navegador.
+- Gemini **desligado por padrão**; o usuário liga. Ajuda desejada: ensinar passo a passo, opinar sobre a edição, achar problemas, sugerir ideias.
+- **Botão único de participação:** ligado, o Gemini pode comentar por iniciativa própria; desligado, só responde quando perguntado.
