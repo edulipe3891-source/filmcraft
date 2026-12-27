@@ -16,5 +16,6 @@
 - [ ] Trocar "FilmCraft" por "PhotoMesa" nos textos em outros idiomas.
 
 ## Antes da fase 6
-- [ ] Perguntar: qual IA é a reserva paga e que dados do projeto podem ser enviados.
+- [x] Perguntar que dados do projeto podem ser enviados (respostas no roadmap).
+- [ ] Perguntar qual IA é a reserva paga (o usuário vai decidir depois).
 - [ ] Testar o `agy` nesta máquina: login, sandbox, bloqueio de arquivos, imagens via MCP, funcionamento sem terminal.

@@ -10,7 +10,7 @@ Base: `storytold/filmcraft`, commit `4ef95a73`. Estados: concluído · em andame
 | 3 | Biblioteca completa de presets, importar/exportar, Motion Blur | implementado; aguardando o teste do usuário |
 | 4 | Motion Tracking 2D: painel, vínculo, confiança, suavização, correção | planejado |
 | 5 | Tracking planar, múltiplos rastreadores, recuperação após perda | planejado |
-| 6 | Provedor de IA modular, Antigravity CLI, isolamento | planejado |
+| 6 | Provedor de IA modular, Antigravity CLI, isolamento | em andamento (o usuário pediu para fazer antes do tracking) |
 | 7 | Assistente contextual e base de conhecimento distribuível | planejado |
 | 8 | Orientação visual, vigia de clique, "assistir junto" | planejado |
 | 9 | Edição por IA com Aplicar / Cancelar / Desfazer | planejado |
@@ -34,4 +34,9 @@ Futuro: rastreamento de câmera 3D.
 - E-mail dos commits: o pessoal do usuário, já configurado no Git; ele sabe que ficará público.
 - Fork criado pelo GitHub CLI (`gh`), com login feito por ele no navegador.
 - Gemini **desligado por padrão**; o usuário liga. Ajuda desejada: ensinar passo a passo, opinar sobre a edição, achar problemas, sugerir ideias.
+- Ordem alterada: Gemini (fase 6) antes do tracking (fases 4 e 5).
+- Com o assistente ligado, podem ir ao Gemini sem perguntar toda vez: estrutura da edição, textos do vídeo, nomes dos arquivos (sem a pasta) e configurações do programa. Imagens, áudio e tela: sempre com autorização.
+- IA paga de reserva: a decidir depois; por enquanto só o encaixe.
+- Ícone: coruja com fundo verde-azulado, sem o selo laranja.
+- Instalação do Antigravity CLI autorizada; o login é feito pelo usuário.
 - **Botão único de participação:** ligado, o Gemini pode comentar por iniciativa própria; desligado, só responde quando perguntado.
