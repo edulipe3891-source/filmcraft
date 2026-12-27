@@ -1,7 +1,7 @@
 asset:        photomesa-256.png
 title:        PhotoMesa app icon, 256 px
 author:       Brandon Thomas (FilmCraft owner), for the FilmCraft project; PhotoMesa derivative by the PhotoMesa fork
-source:       derived from assets/app-icon/filmcraft.svg renders: background recoloured, hill-and-sun badge added
+source:       derived from assets/app-icon/filmcraft.svg renders: background recoloured
 license:      MIT OR Apache-2.0
 license-file: assets/app-icon/LICENSE.txt
 added:        2026-12-27 by Claude (agent) for the PhotoMesa fork
