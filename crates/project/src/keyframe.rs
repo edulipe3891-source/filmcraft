@@ -8,6 +8,8 @@ use filmcraft_geom::Vec2;
 use filmcraft_time::Tick;
 use serde::{Deserialize, Serialize};
 
+use crate::motion_curve::{MotionCurve, MotionPath};
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum ParamValue {
     Float(f64),
@@ -170,6 +172,12 @@ pub struct Keyframe {
     pub out_influence: f64,
     #[serde(default = "default_influence")]
     pub in_influence: f64,
+    /// The pace of the segment leaving this keyframe, over `interp` (PhotoMesa).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curve: Option<MotionCurve>,
+    /// The bend of the route leaving a point keyframe (PhotoMesa); `None` is a straight line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<MotionPath>,
 }
 
 fn default_influence() -> f64 {
@@ -178,7 +186,22 @@ fn default_influence() -> f64 {
 
 impl Keyframe {
     pub fn new(time: Tick, value: ParamValue) -> Self {
-        Self { time, value, interp: Interpolation::Linear, out_influence: default_influence(), in_influence: default_influence() }
+        Self { time, value, interp: Interpolation::Linear, out_influence: default_influence(), in_influence: default_influence(), curve: None, path: None }
+    }
+
+    /// Shape the segment leaving this keyframe with `curve`, and set the plain interpolation a
+    /// build without curves falls back to.
+    pub fn set_curve(&mut self, curve: MotionCurve) {
+        let (out, _) = curve.fallback();
+        self.interp = if curve.is_linear() { Interpolation::Linear } else { Interpolation::Bezier };
+        self.out_influence = out;
+        self.curve = Some(curve);
+    }
+
+    /// A plain interpolation, replacing any curve.
+    pub fn set_interpolation(&mut self, interp: Interpolation) {
+        self.interp = interp;
+        self.curve = None;
     }
 }
 
@@ -295,6 +318,11 @@ impl Param {
             // e.g. mask paths with different vertex counts: hold
             return a.value.clone();
         }
+        if let (Some(path), ParamValue::Vec2(from), ParamValue::Vec2(to)) = (&a.path, &a.value, &b.value) {
+            return ParamValue::Vec2(path.at(*from, *to, e));
+        }
+        // a colour has no "past the end": overshoot stops at its keyframes
+        let e = if matches!(a.value, ParamValue::Color(_)) { e.clamp(0.0, 1.0) } else { e };
         let c: Vec<f64> = ca.iter().zip(&cb).map(|(x, y)| x + (y - x) * e).collect();
         ParamValue::from_components(&a.value, &c)
     }
@@ -378,8 +406,13 @@ impl Param {
 
 /// Temporal easing for u∈[0,1] between two keyframes (1D cubic Bezier in time/value space).
 fn ease(a: &Keyframe, b: &Keyframe, u: f64) -> f64 {
+    if let Some(curve) = &a.curve {
+        return curve.at(u);
+    }
     let out_ease = matches!(a.interp, Interpolation::Bezier | Interpolation::AutoBezier | Interpolation::ContinuousBezier | Interpolation::EaseOut);
-    let in_ease = matches!(b.interp, Interpolation::Bezier | Interpolation::AutoBezier | Interpolation::ContinuousBezier | Interpolation::EaseIn)
+    // a curve on `b` shapes only the segment leaving it
+    let in_ease = b.curve.is_none()
+        && matches!(b.interp, Interpolation::Bezier | Interpolation::AutoBezier | Interpolation::ContinuousBezier | Interpolation::EaseIn)
         || matches!(a.interp, Interpolation::Bezier | Interpolation::ContinuousBezier);
     if !out_ease && !in_ease {
         return u;
@@ -465,6 +498,30 @@ mod tests {
             assert!(v >= last - 1e-9);
             last = v;
         }
+    }
+
+    #[test]
+    fn a_curve_shapes_only_the_segment_it_leaves() {
+        let mut p = Param::new(ParamValue::Float(0.0));
+        for (t, v) in [(0, 0.0), (1000, 100.0), (2000, 200.0)] {
+            p.put_keyframe(Tick(t), ParamValue::Float(v));
+        }
+        let back = crate::motion_curve::builtin_curves().into_iter().find(|c| c.name == "Overshoot").unwrap();
+        p.keyframes[1].set_curve(back);
+        assert_eq!(p.f64_at(Tick(250)), 25.0, "the segment before stays linear");
+        assert!((1000..2000).any(|t| p.f64_at(Tick(t)) > 205.0), "past the end value");
+        assert_eq!((p.f64_at(Tick(1000)), p.f64_at(Tick(2000))), (100.0, 200.0));
+        assert!((0..2000).all(|t| p.f64_at(Tick(t)) == p.scalar_at(Tick(t))), "picture and sound ease alike");
+        p.keyframes[1].set_interpolation(Interpolation::Linear);
+        assert_eq!(p.f64_at(Tick(1500)), 150.0);
+    }
+
+    #[test]
+    fn a_keyframe_without_a_curve_is_saved_as_before() {
+        let k = Keyframe::new(Tick(5), ParamValue::Float(1.0));
+        let json = serde_json::to_value(&k).unwrap();
+        assert!(json.get("curve").is_none() && json.get("path").is_none());
+        assert_eq!(serde_json::from_value::<Keyframe>(json).unwrap(), k);
     }
 
     #[test]

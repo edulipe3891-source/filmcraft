@@ -18,6 +18,7 @@ pub mod graphic_design;
 pub mod gtemplate;
 pub mod keyframe;
 mod marker_color;
+pub mod motion_curve;
 pub use marker_color::HexColor;
 mod marker_url;
 pub use marker_url::marker_web_url;
@@ -44,6 +45,7 @@ pub use graphic_design::{CharStyle, GraphicMeta, LayerExtra, Pin, PinTarget, Rol
 pub use keyframe::{Interpolation, Keyframe, Param, ParamValue};
 pub use mask::{Mask, MaskMode, MaskPath, MaskVertex, TrackMethod};
 pub use mixer::{AutomationMode, InputMap, MixerStrip, TrackSend};
+pub use motion_curve::{CurveShape, MotionCurve, MotionPath};
 pub use multicam::{Camera, MergedClip, MulticamAudio, MulticamSel, MulticamSource};
 pub use narration::{Narration, VocalPitch};
 pub use script::{

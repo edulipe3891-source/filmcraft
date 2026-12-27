@@ -699,6 +699,18 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
+            "motion_blur",
+            "Motion Blur",
+            BLUR,
+            vec![
+                fs("amount", "Amount", 100.0, (0.0, 400.0), (0.0, 200.0), "%", 0),
+                fs("shutter_angle", "Shutter Angle", 180.0, (0.0, 720.0), (0.0, 360.0), "°", 0),
+                b("automatic", "Automatic Samples", true),
+                fs("samples", "Export Samples", 32.0, (2.0, 128.0), (2.0, 64.0), "", 0),
+                fs("preview_samples", "Preview Samples", 8.0, (1.0, 64.0), (1.0, 32.0), "", 0),
+            ],
+        ),
+        video(
             "camera_shake",
             "Camera Shake",
             TRANSFORM,
@@ -1202,7 +1214,7 @@ pub(super) fn apply_badges(v: &mut [EffectDef]) {
         let accel = match e.category.first().copied() {
             Some("Legacy") => !matches!(id, "camera_blur"),
             _ if folder == "Obsolete" => false,
-            _ => !matches!(id, "clone" | "stroke" | "fill"),
+            _ => !matches!(id, "clone" | "stroke" | "fill" | "motion_blur"),
         };
         e.accelerated = accel;
         e.float32 = a32;
@@ -1318,12 +1330,16 @@ mod tests {
         assert_eq!(fill.kind, EffectKind::Video);
         assert_eq!(fill.category, &["Video Effects", "Generate"]);
         assert_eq!((fill.accelerated, fill.float32, fill.yuv), (false, true, false));
+        // PhotoMesa's own effect. It renders on the CPU, so it must not carry the GPU badge.
+        let motion_blur = find_effect_by_name("Motion Blur").unwrap();
+        assert_eq!(motion_blur.category, &["Video Effects", "Blur & Sharpen"]);
+        assert!(!motion_blur.accelerated);
         for d in effect_defs().iter().filter(|d| d.kind == EffectKind::Video && d.category.first() == Some(&"Video Effects")) {
             let f = d.category[1];
             if f == "Obsolete" {
                 continue;
             }
-            let listed = d.id == fill.id || CATALOGUE.iter().any(|(cf, names)| *cf == f && names.contains(&d.name));
+            let listed = [fill.id, motion_blur.id].contains(&d.id) || CATALOGUE.iter().any(|(cf, names)| *cf == f && names.contains(&d.name));
             assert!(listed, "{} in {f} is not in Premiere's list", d.name);
         }
         for name in LEGACY_NAMES {

@@ -266,6 +266,12 @@ pub(crate) fn key_menu(app: &mut FilmcraftApp, ui: &mut egui::Ui, opener: &egui:
             app.ui.status = e.to_string();
         }
         Divider::horizontal().show(ui);
+        if MenuItem::new(tl!("Motion Curve…")).automation_key("effectControls.keyframeMenu.motion").show(ui).ran {
+            if !app.ui.keyframe_selection.contains(target) {
+                app.ui.keyframe_selection = vec![target.clone()];
+            }
+            app.show_panel(crate::dock::PanelKind::Motion);
+        }
         for (label, name, interpolation) in [
             (tl!("Linear"), "linear", Interpolation::Linear),
             (tl!("Bezier"), "bezier", Interpolation::Bezier),

@@ -5,7 +5,8 @@
 //!
 //! Interpolation eases every component of a position with the same factor, so each leg is a straight
 //! line between its two keyframe values whatever the interpolation (it changes the speed along the
-//! leg, not the route). The path is therefore just the keyframe values joined up: no sampling.
+//! leg, not the route), unless the keyframe carries a curved route of its own ([`filmcraft_project::MotionPath`]),
+//! which is sampled.
 //!
 //! The one exception is a Hold leg: the value stays at the first keyframe and jumps at the second,
 //! so nothing travels. It is drawn faint and thin with no arrow, to show where the jump goes.
@@ -37,11 +38,15 @@ const HOLD_FADE: f32 = 0.35;
 /// How far past the picture the path still shows, in screen points: a keyframe at the frame's edge
 /// keeps its whole square.
 const PICTURE_MARGIN: f32 = 8.0;
+/// The straight pieces a curved leg is drawn with.
+const BEND_STEPS: usize = 24;
 
 /// One selected clip's path, in sequence pixels: each keyframe's point, interpolation and media time.
 struct ClipPath {
     clip: u64,
     points: Vec<(Point, Interpolation, i64)>,
+    /// The way each leg bends, by the keyframe it leaves; empty legs are straight.
+    bends: Vec<Vec<Point>>,
     now: Point,
     reverse: bool,
 }
@@ -67,7 +72,16 @@ pub(crate) fn path(app: &FilmcraftApp) -> Option<MotionPath> {
         }
         let Some(motion) = it.effect("motion").filter(|m| m.enabled) else { continue };
         let Some(param) = motion.param("position").filter(|p| p.keyframes.len() >= 2) else { continue };
-        let points = param
+        let ends: Vec<_> = param.keyframes.iter().take(MAX_KEYFRAMES).map(|k| (k.value.as_vec2(), k.path, k.time.0)).collect();
+        let bends: Vec<(i64, Vec<Point>)> = ends
+            .windows(2)
+            .filter_map(|pair| {
+                let [(Some(a), Some(bend), time), (Some(b), ..)] = pair else { return None };
+                let at = |i: usize| bend.at(*a, *b, i as f64 / BEND_STEPS as f64);
+                Some((*time, (1..BEND_STEPS).map(at).filter(|p| p.x.is_finite() && p.y.is_finite()).map(|p| Point::new(p.x, p.y)).collect()))
+            })
+            .collect();
+        let points: Vec<_> = param
             .keyframes
             .iter()
             .take(MAX_KEYFRAMES)
@@ -76,8 +90,9 @@ pub(crate) fn path(app: &FilmcraftApp) -> Option<MotionPath> {
                 (v.x.is_finite() && v.y.is_finite()).then_some((Point::new(v.x, v.y), k.interp, k.time.0))
             })
             .collect();
+        let bends = points.iter().map(|(_, _, t)| bends.iter().find(|(at, _)| at == t).map(|(_, b)| b.clone()).unwrap_or_default()).collect();
         let now = motion.vec2_at("position", it.effect_time_at(ph));
-        clips.push(ClipPath { clip: clip.0, points, now: Point::new(now.x, now.y), reverse: it.reverse });
+        clips.push(ClipPath { clip: clip.0, points, bends, now: Point::new(now.x, now.y), reverse: it.reverse });
     }
     let par = crate::panels::monitor_view::pixel_aspect(app, crate::panels::monitor::Which::Program);
     let par = if par.is_finite() && par > 0.0 { par } else { 1.0 };
@@ -142,10 +157,12 @@ impl MotionPath {
         let mut keys = Vec::new();
         let (leg, mark) = (Stroke::new(cx.stroke_width(StrokeWidth::Medium), line), Stroke::new(cx.stroke_width(StrokeWidth::Thin), line));
         for clip in &self.clips {
-            let points: Vec<_> =
-                clip.points.iter().map(|(p, interp, time)| (self.to_screen(view, *p), *interp, *time)).filter(|(p, ..)| p.is_finite()).collect();
-            for pair in points.windows(2) {
+            let points: Vec<_> = clip.points.iter().map(|(p, interp, time)| (self.to_screen(view, *p), *interp, *time)).collect();
+            for (pair, bend) in points.windows(2).zip(&clip.bends) {
                 let [(a, interp, _), (b, ..)] = pair else { continue };
+                if !a.is_finite() || !b.is_finite() {
+                    continue;
+                }
                 if *interp == Interpolation::Hold {
                     // nothing travels on a Hold leg: the value jumps at the next keyframe
                     cx.faded(HOLD_FADE, |cx| {
@@ -155,18 +172,25 @@ impl MotionPath {
                     });
                     continue;
                 }
-                for (from, to) in leg_segments(*a, *b) {
-                    cx.painter.line_segment([from, to], leg);
+                let route: Vec<Pos2> = std::iter::once(*a).chain(bend.iter().map(|p| self.to_screen(view, *p)).filter(|p| p.is_finite())).chain([*b]).collect();
+                if bend.is_empty() {
+                    for (from, to) in leg_segments(*a, *b) {
+                        cx.painter.line_segment([from, to], leg);
+                    }
+                } else {
+                    for piece in route.windows(2) {
+                        cx.painter.line_segment([piece[0], piece[1]], leg);
+                    }
                 }
                 // a chevron one small handle across at the middle of the leg, pointing along it
                 if let Some(n) = travel_dir(*a, *b, clip.reverse) {
-                    let (mid, half) = (a.lerp(*b, 0.5), side / 2.0);
+                    let (mid, half) = (if bend.is_empty() { a.lerp(*b, 0.5) } else { route[route.len() / 2] }, side / 2.0);
                     let across = vec2(-n.y, n.x) * half;
                     cx.painter.line_segment([mid - n * half + across, mid + n * half], leg);
                     cx.painter.line_segment([mid - n * half - across, mid + n * half], leg);
                 }
             }
-            for (p, _, time) in points {
+            for (p, _, time) in points.into_iter().filter(|(p, ..)| p.is_finite()) {
                 let square = Rect::from_center_size(p, vec2(side, side));
                 cx.painter.rect_filled(square, 0.0, fill);
                 cx.painter.rect_stroke(square, 0.0, leg, StrokeKind::Middle);

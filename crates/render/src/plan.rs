@@ -258,7 +258,7 @@ pub fn gpu_transition(id: &str) -> bool {
 /// The standard effects of a media clip if the GPU can draw it (any blend mode, no opacity masks,
 /// every enabled standard effect unmasked and with a GPU implementation; empty without effects or
 /// with effects off). None: the clip is rendered on the CPU.
-fn gpu_chain<'a>(project: &Project, item: &'a TrackItem, opts: RenderOptions) -> Option<Vec<&'a filmcraft_project::EffectInstance>> {
+fn gpu_chain<'a>(project: &Project, seq: &Sequence, item: &'a TrackItem, t: Tick, opts: RenderOptions) -> Option<Vec<&'a filmcraft_project::EffectInstance>> {
     let is_media = project.item(item.item).is_some_and(|p| matches!(p.kind, ItemKind::Media(_) | ItemKind::Subclip { .. }));
     if !is_media || item.has_opacity_masks() {
         return None;
@@ -269,6 +269,10 @@ fn gpu_chain<'a>(project: &Project, item: &'a TrackItem, opts: RenderOptions) ->
     let mut chain = Vec::new();
     for e in item.effects.iter().filter(|e| e.def().is_some_and(|d| !d.intrinsic) && !filmcraft_project::graphic::is_layer(e)) {
         if !e.enabled {
+            continue;
+        }
+        // Motion Blur does nothing to a still clip, which stays on the GPU; a moving one is drawn on the CPU
+        if e.effect == crate::motion_blur::ID && crate::motion_blur::times(project, seq, item, t, opts, false).is_none() {
             continue;
         }
         let masked = e.masks.iter().any(|m| m.mode != filmcraft_project::MaskMode::None);
@@ -595,7 +599,7 @@ fn push_item(sc: Scene, item: &TrackItem, extra_opacity: f32, blend: Option<Blen
         }
         return true;
     }
-    if let Some(chain) = gpu_chain(project, item, opts) {
+    if let Some(chain) = gpu_chain(project, seq, item, t, opts) {
         let Some(src) = sources.source(item.item) else { return false };
         let Some(size) = crate::source_size(project, item.item) else { return false };
         let motion = motion_matrix(seq, item, size, crate::source_par(project, item.item), mt);

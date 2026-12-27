@@ -14,3 +14,14 @@
 - No programa real: abrir, criar texto, desfazer, refazer e capturar a tela. Pela CLI: importar H.264/AAC, salvar, reabrir e exportar 4 s em 720p (3,2 s; SSIM 0,974).
 - Reprodução do projeto demo em 1/2 por 2,5 s: 0 quadros perdidos com o PC livre (duas medições); 12 perdidos enquanto compilava. Base de comparação para as próximas fases.
 - Cópia para o usuário: pasta `../FilmCraft Custom` (fora do repositório), com `portable.txt` para guardar os dados na própria pasta.
+
+## 2026-12-27 — Fases 2 e 3
+- Curvas nativas por keyframe (17 presets, intensidade, inverter, espelhar, curva própria, importar/exportar), trajeto reto/suave/arco, painel Movimento, padrão configurável para keyframes novos (começa em Suave). Motion Blur por elemento: ângulo do obturador, amostras, qualidade menor na prévia e máxima na exportação.
+- Nome e ícone PhotoMesa. O atualizador do original não é usado, para não instalar o FilmCraft por cima.
+- Acréscimo não pedido: variável `FILMCRAFT_LANG` força o idioma da interface; serve para rodar os testes em inglês neste Windows em português.
+- Testes finais: project 119, engine 1497, render 364, interchange 193 e interface (`--lib` e binários menores) 382, todos aprovados. Ignorados pelo próprio projeto: 3 no engine e 3 no render. Clippy, formatação e `xtask assets` sem erros. Não executados: `xtask layers` e `xtask wasm`.
+- Suíte de interface `it` com `FILMCRAFT_LANG=en-US`: 951 aprovados, 5 falhas, 4 ignorados. As 5 são de `transitions_ui` e vêm da vírgula decimal do Windows (ver `KNOWN_ISSUES.md`). A suíte rodou antes de retirar o selo de GPU do Motion Blur (só o selo mudou); não foi repetida depois.
+- Corrigido no caminho: o Motion Blur mostrava o selo de acelerado por GPU, mas roda na CPU.
+- No programa real, com uma cópia do projeto de exemplos: abrir, aplicar curva, desfazer, refazer e salvar (arquivos iguais, fora o nome). Reprodução em 1/2, 5 s por exemplo: 0 quadros perdidos nos 7 na versão final; numa medição anterior o exemplo de Motion Blur perdeu 9 de 148.
+- Exportação dos exemplos (44 s, 1080p, 30 q/s, codificação por software): 157 s, com outras tarefas rodando no PC.
+- Entrega: pasta `../PhotoMesa` (fora do repositório), com `Exemplos/Exemplos PhotoMesa.fcproj` e `.mp4`. A cena de vídeo do Exemplo 7 é o padrão de barras coloridas do próprio programa.

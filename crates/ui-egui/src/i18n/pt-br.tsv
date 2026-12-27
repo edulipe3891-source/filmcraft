@@ -19,7 +19,7 @@
 # dissolve = dissolução, scopes = escopos, highlights = realces, offline = offline, legacy = legado,
 # preferences (also the native macOS Settings menu) = Preferências, settings = configurações.
 
-	About FilmCraft	Sobre o FilmCraft
+	About FilmCraft	Sobre o PhotoMesa
 	Add Audio Submix Track	Adicionar faixa de submixagem de áudio
 	Add Caption at Playhead	Adicionar legenda no cursor de reprodução
 	Add Chapter Marker…	Adicionar marcador de capítulo…
@@ -142,7 +142,7 @@
 	File	Arquivo
 	File…	Arquivo…
 	Fill frame	Preencher quadro
-	FilmCraft Help…	Ajuda do FilmCraft…
+	FilmCraft Help…	Ajuda do PhotoMesa…
 	FilmCraft on GitHub	FilmCraft no GitHub
 	FilmCraft on getartcraft.com	FilmCraft no getartcraft.com
 	Find Next	Localizar próximo
@@ -447,8 +447,8 @@
 	No background jobs.	Nenhuma tarefa em segundo plano.
 	Recover Unsaved Changes	Recuperar alterações não salvas
 	Untitled	Sem título
-	FilmCraft was closed while “{name}” had unsaved changes.	O FilmCraft foi fechado enquanto “{name}” tinha alterações não salvas.
-	FilmCraft quit unexpectedly while “{name}” had unsaved changes.	O FilmCraft fechou inesperadamente enquanto “{name}” tinha alterações não salvas.
+	FilmCraft was closed while “{name}” had unsaved changes.	O PhotoMesa foi fechado enquanto “{name}” tinha alterações não salvas.
+	FilmCraft quit unexpectedly while “{name}” had unsaved changes.	O PhotoMesa fechou inesperadamente enquanto “{name}” tinha alterações não salvas.
 	Recover unsaved changes from {when}?	Recuperar as alterações não salvas de {when}?
 	The project had not been saved yet.	O projeto ainda não tinha sido salvo.
 	{n} sessions have unsaved changes:	{n} sessões têm alterações não salvas:
@@ -983,7 +983,7 @@
 	Font family	Família de fontes
 	Label Colors	Cores dos rótulos
 	Decoded frames held for the monitors and thumbnails: {used} of {budget}.	Quadros decodificados mantidos para os monitores e miniaturas: {used} de {budget}.
-	FilmCraft keeps the rest of the RAM free for other applications.	O FilmCraft deixa o restante da RAM livre para outros aplicativos.
+	FilmCraft keeps the rest of the RAM free for other applications.	O PhotoMesa deixa o restante da RAM livre para outros aplicativos.
 	not available in this session	indisponível nesta sessão
 	Currently: {loc} — {files} file(s), {size}	Atualmente: {loc} — {files} arquivo(s), {size}
 	 ({ch} output channels)	 ({ch} canais de saída)
@@ -1475,7 +1475,7 @@
 	Center of Sphere	Centro da esfera
 	Cents	Cents
 	Change to Color	Alterar para cor
-	Changes are copied in the background a moment after each edit. If FilmCraft quits unexpectedly, they are offered the next time it starts.	As alterações são copiadas em segundo plano logo após cada edição. Se o FilmCraft fechar inesperadamente, elas serão oferecidas na próxima vez que ele for iniciado.
+	Changes are copied in the background a moment after each edit. If FilmCraft quits unexpectedly, they are offered the next time it starts.	As alterações são copiadas em segundo plano logo após cada edição. Se o PhotoMesa fechar inesperadamente, elas serão oferecidas na próxima vez que ele for iniciado.
 	Channel	Canal
 	Channel Blur	Desfoque de canal
 	Channel Mix	Mixagem de canais
@@ -2123,7 +2123,7 @@
 	Night	Noite
 	No Motion	Sem movimento
 	No Scroll	Sem rolagem
-	No plugins are installed. Changes will take effect the next time you start FilmCraft.	Nenhum plug-in instalado. As alterações terão efeito na próxima vez que o FilmCraft for iniciado.
+	No plugins are installed. Changes will take effect the next time you start FilmCraft.	Nenhum plug-in instalado. As alterações terão efeito na próxima vez que o PhotoMesa for iniciado.
 	Noise	Ruído
 	Noise & Grain	Ruído e granulação
 	Noise (Legacy)	Ruído (legado)
@@ -2554,7 +2554,7 @@
 	Template Properties	Propriedades do modelo
 	Text Animator	Animador de texto
 	Text Color	Cor do texto
-	The media cache holds render previews of unsaved projects and other files FilmCraft can recreate. Deleting them is always safe; FilmCraft rebuilds them as needed.	O cache de mídia guarda pré-visualizações renderizadas de projetos não salvos e outros arquivos que o FilmCraft pode recriar. Excluí-los é sempre seguro; o FilmCraft os recria quando necessário.
+	The media cache holds render previews of unsaved projects and other files FilmCraft can recreate. Deleting them is always safe; FilmCraft rebuilds them as needed.	O cache de mídia guarda pré-visualizações renderizadas de projetos não salvos e outros arquivos que o PhotoMesa pode recriar. Excluí-los é sempre seguro; o PhotoMesa os recria quando necessário.
 	Thickness	Espessura
 	Tile Gradient	Gradiente em mosaico
 	Tilt	Inclinação
@@ -2904,7 +2904,7 @@
 	Start Queue	Iniciar fila
 	Stop	Parar
 	Clear Finished	Limpar concluídas
-	Not supported by FilmCraft's encoders yet	Ainda não suportado pelos codificadores do FilmCraft
+	Not supported by FilmCraft's encoders yet	Ainda não suportado pelos codificadores do PhotoMesa
 	Sequence name	Nome da sequência
 	Folder	Pasta
 	Preset	Predefinição
@@ -2994,7 +2994,7 @@
 	Drag a clip to slide it between its neighbours.	Arraste um clipe para deslizá-lo entre seus vizinhos.
 	Drag to scroll the timeline.	Arraste para rolar a linha do tempo.
 	Click to zoom in; Opt-click to zoom out.	Clique para ampliar; Opt+clique para reduzir.
-	FilmCraft hit an error	O FilmCraft encontrou um erro
+	FilmCraft hit an error	O PhotoMesa encontrou um erro
 	Details: {path}	Detalhes: {path}
 	Opened {url}	{url} aberto
 	(empty)	(vazio)
@@ -3247,7 +3247,7 @@
 	QuickTime, ProRes 4444 (4:4:4) with alpha channel, 24-bit 48 kHz PCM	QuickTime, ProRes 4444 (4:4:4) com canal alfa, PCM de 24 bits e 48 kHz
 	QuickTime, ProRes 4444 XQ (4:4:4), 24-bit 48 kHz PCM	QuickTime, ProRes 4444 XQ (4:4:4), PCM de 24 bits e 48 kHz
 	QuickTime, ProRes 422, 24-bit 48 kHz PCM	QuickTime, ProRes 422, PCM de 24 bits e 48 kHz
-	Quit FilmCraft	Sair do FilmCraft
+	Quit FilmCraft	Sair do PhotoMesa
 	Rate Stretch Tool	Ferramenta Alongamento de taxa
 	Razor Tool	Ferramenta Lâmina
 	Rectangle Tool	Ferramenta Retângulo
@@ -3548,8 +3548,8 @@
 	Composite in Linear Color	Compor em cor linear
 	Auto Tone Map Media (HDR and log into SDR)	Mapeamento de tons automático da mídia (HDR e log para SDR)
 	Configure…	Configurar…
-	Not supported in FilmCraft yet	Ainda não suportado no FilmCraft
-	FilmCraft always composites in linear light	O FilmCraft sempre compõe em luz linear
+	Not supported in FilmCraft yet	Ainda não suportado no PhotoMesa
+	FilmCraft always composites in linear light	O PhotoMesa sempre compõe em luz linear
 	Loop marked range	Loop do intervalo marcado
 	Play Source	Reproduzir origem
 	Source Play/Stop	Reproduzir/parar origem
@@ -3734,3 +3734,59 @@
 	{added} added to the export queue	{added} adicionados à fila de exportação
 	{added} added to the export queue, {skipped} skipped: {details}	{added} adicionados à fila de exportação, {skipped} ignorados: {details}
 	bin must be a Project bin id, not {value}	A pasta deve ser um ID de pasta do projeto, não {value}
+# PhotoMesa
+	Ease In Out	Suavizar entrada e saída
+	Smooth Strong	Suave forte
+	Sine	Seno
+	Quadratic	Quadrática
+	Cubic	Cúbica
+	Exponential	Exponencial
+	Circular	Circular
+	Elastic	Elástico
+	Spring	Mola
+	Back	Recuo
+	Anticipation	Antecipação
+	Motion Curve…	Curva de movimento…
+	Favorite: {name}	Favorito: {name}
+	Value and speed graph	Gráfico de valor e velocidade
+	Value (line) and speed (area)	Valor (linha) e velocidade (área)
+	Leaving handle	Alça de saída
+	Arriving handle	Alça de chegada
+	Curves you save appear here.	As curvas que você salvar aparecem aqui.
+	Click the star of a curve to keep it here.	Clique na estrela de uma curva para guardá-la aqui.
+	Select a clip with an animation, or keyframes in Effect Controls.	Selecione um clipe com animação ou keyframes em Controles de efeito.
+	This clip has no animation yet: a property needs two keyframes in Effect Controls.	Este clipe ainda não tem animação: uma propriedade precisa de dois keyframes em Controles de efeito.
+	Applies to every animation of “{clip}” ({n} keyframes)	Vale para todas as animações de “{clip}” ({n} keyframes)
+	Applies to every animation of {clips} clips ({n} keyframes)	Vale para todas as animações de {clips} clipes ({n} keyframes)
+	Applies to {n} selected keyframe(s)	Vale para {n} keyframe(s) selecionado(s)
+	My Curves	Minhas curvas
+	Leaving influence	Influência na saída
+	Leaving value	Valor na saída
+	Arriving influence	Influência na chegada
+	Arriving value	Valor na chegada
+	Turn Mirror off to move the handles.	Desligue Espelhar para mover as alças.
+	Bounces	Quiques
+	Swings	Oscilações
+	Auto Smooth	Suavizar automático
+	Copy Curve	Copiar curva
+	Paste Curve	Colar curva
+	Curve name	Nome da curva
+	Name for this curve	Nome para esta curva
+	Save Curve	Salvar curva
+	Delete Curve	Excluir curva
+	Import Curves…	Importar curvas…
+	Export Curves…	Exportar curvas…
+	Use for New Keyframes	Usar em novos keyframes
+	Path between positions	Trajeto entre as posições
+	Straight	Reto
+	Smooth Path	Trajeto suave
+	Arc	Arco
+	Arc bend	Curvatura do arco
+	Amount, shutter angle and samples are in Effect Controls.	Quantidade, ângulo do obturador e amostras ficam em Controles de efeito.
+	Motion curves	Curvas de movimento
+	Imported {n} curve(s)	{n} curva(s) importada(s)
+	Exported {n} curve(s)	{n} curva(s) exportada(s)
+	Automatic Samples	Amostras automáticas
+	Export Samples	Amostras na exportação
+	Preview Samples	Amostras na prévia
+	PhotoMesa does not update itself: an official FilmCraft update would replace it.	O PhotoMesa não se atualiza sozinho: uma atualização oficial do FilmCraft o substituiria.

@@ -1,8 +1,8 @@
 @AGENTS.md
 
-# FilmCraft Custom Edition
+# PhotoMesa
 
-Versão personalizada do FilmCraft (branch `custom/main`; `upstream` = repositório original, somente leitura para nós). Fale com o usuário em português brasileiro.
+Versão personalizada do FilmCraft, com nome e ícone próprios (branch `custom/main`; `upstream` = repositório original, somente leitura para nós). Fale com o usuário em português brasileiro.
 
 Antes de começar, leia nesta ordem: `ROADMAP_CUSTOM.md` (fase atual e decisões), `ARCHITECTURE_CUSTOM.md` (onde cada coisa fica), `TODO_CUSTOM.md`, `KNOWN_ISSUES.md`. Ao terminar, atualize-os e acrescente uma entrada em `DEVELOPMENT_LOG.md`.
 

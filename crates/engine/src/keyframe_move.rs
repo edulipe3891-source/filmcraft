@@ -15,18 +15,33 @@ const MAX_KEYS: usize = 4096;
 
 #[derive(Clone, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(deny_unknown_fields)]
-struct Key {
-    clip: u64,
-    effect: usize,
-    param: String,
+pub(crate) struct Key {
+    pub(crate) clip: u64,
+    pub(crate) effect: usize,
+    pub(crate) param: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    mask: Option<usize>,
-    time: Tick,
+    pub(crate) mask: Option<usize>,
+    pub(crate) time: Tick,
 }
 
-type Lane = (u64, usize, Option<usize>, String);
+impl Key {
+    pub(crate) fn lane(&self) -> Lane {
+        (self.clip, self.effect, self.mask, self.param.clone())
+    }
+}
 
-fn param_mut<'a>(sequence: &'a mut Sequence, lane: &Lane, command: &str) -> Result<&'a mut Param> {
+/// The `keyframes` parameter of `command`: 1 to 4096 references.
+pub(crate) fn keys_p(p: &Value, command: &str) -> Result<Vec<Key>> {
+    let raw = p.get("keyframes").and_then(Value::as_array).ok_or_else(|| bad(command, "need keyframes"))?;
+    if raw.is_empty() || raw.len() > MAX_KEYS {
+        return Err(bad(command, "keyframe count must be between 1 and 4096"));
+    }
+    serde_json::from_value(Value::Array(raw.clone())).map_err(|_| bad(command, "invalid keyframe reference"))
+}
+
+pub(crate) type Lane = (u64, usize, Option<usize>, String);
+
+pub(crate) fn param_mut<'a>(sequence: &'a mut Sequence, lane: &Lane, command: &str) -> Result<&'a mut Param> {
     let (_, it) = sequence.find_item_mut(ClipId(lane.0)).ok_or_else(|| bad(command, "clip does not exist"))?;
     let effect = it.effects.get_mut(lane.1).ok_or_else(|| bad(command, "effect does not exist"))?;
     match lane.2 {
@@ -131,7 +146,7 @@ pub(crate) fn interpolate_many(s: &mut Session, p: &Value) -> Result<Value> {
             let lane = (key.clip, key.effect, key.mask, key.param.clone());
             let param = param_mut(sequence, &lane, SET)?;
             let k = param.keyframes.iter_mut().find(|k| k.time == key.time).ok_or_else(|| bad(SET, "keyframe does not exist"))?;
-            k.interp = kind;
+            k.set_interpolation(kind);
         }
         Ok(())
     })?;

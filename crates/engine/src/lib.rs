@@ -43,6 +43,7 @@ use media_pool::OfflineChange;
 mod media_queue;
 pub mod media_watch;
 pub mod mixer;
+pub mod motion;
 pub mod multicam;
 pub mod narration;
 mod palette;
@@ -741,6 +742,8 @@ pub struct Session {
     pub(crate) transcript_revisions: std::collections::HashMap<ItemId, u64>,
     /// Effect presets (built-in + the user's, persisted in the data directory).
     pub presets: presets::PresetLibrary,
+    /// Motion curves: the user's library and the curve new keyframes take (PhotoMesa).
+    pub motion: motion::MotionLibrary,
     /// User-saved caption track styles, persisted in the data directory.
     pub caption_style_presets: captions::CaptionStyleLibrary,
     /// Caption style copied for use on another track in this session.
@@ -918,6 +921,7 @@ impl Session {
             media_revisions: Default::default(),
             transcript_revisions: Default::default(),
             presets: Default::default(),
+            motion: Default::default(),
             caption_style_presets: Default::default(),
             caption_style_clipboard: None,
             export_presets: Default::default(),
@@ -976,6 +980,7 @@ impl Session {
         self.media.set_use_proxies(self.prefs.media.enable_proxies);
         self.shortcuts.set_dir(&cfg.data_dir);
         self.presets.set_dir(&cfg.data_dir);
+        self.motion.set_dir(&cfg.data_dir);
         self.caption_style_presets.set_dir(&cfg.data_dir);
         self.export_presets.set_dir(&cfg.data_dir);
         self.prefs_path = Some(prefs_path);

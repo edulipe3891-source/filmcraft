@@ -9,7 +9,7 @@ Mapa do original: `docs/architecture.md`. Aqui ficam só os pontos de encaixe e 
 | Keyframes e easing | `crates/project/src/keyframe.rs` (`Param::value_at`, `scalar_at`, `ease`) |
 | Comandos de keyframe | `crates/engine/src/commands.rs` (`effects.*`, `keyframe_op`), `keyframe_move.rs` (vários de uma vez) |
 | Gráficos de valor/velocidade | `crates/ui-egui/src/panels/effect_controls/graphs.rs` |
-| Trajeto na tela | `crates/ui-egui/src/panels/motion_path.rs` (supõe trechos retos) |
+| Trajeto na tela | `crates/ui-egui/src/panels/motion_path.rs` (trechos retos no original; curvos quando há `path`) |
 | Posição/escala/rotação no render | `motion_matrix` em `crates/render/src/lib.rs`; plano de GPU em `plan.rs` |
 | Motion blur existente | `transform_fx` e `motion_blurred` em `crates/render/src/vfx/distort.rs` (7 amostras, CPU) |
 | Rastreador | `crates/render/src/track.rs` (Shi–Tomasi, Lucas–Kanade piramidal, RANSAC); job em `crates/engine/src/masks.rs` |
@@ -18,16 +18,21 @@ Mapa do original: `docs/architecture.md`. Aqui ficam só os pontos de encaixe e 
 | Desfazer | `History` em `crates/engine/src/lib.rs`: cópias do projeto inteiro |
 | MCP / controle | `crates/automation`, `crates/ui-egui/src/control.rs`, `agents.rs` |
 
-## Curvas (fase 2)
+## Curvas (fase 2) — implementado
 
-- Campo opcional novo em `Keyframe` descreve a curva do trecho que sai dele (Bézier com alças livres ou função paramétrica: bounce, elastic, spring). `interp` recebe um equivalente simples, usado pelo FilmCraft oficial, que ignora o campo novo e o perde se salvar.
-- `value_at` e `scalar_at` precisam usar a mesma função de easing: áudio e vídeo não podem divergir.
-- Position é sempre reta entre keyframes hoje. Trajeto curvo é um segundo campo opcional (tangentes espaciais), independente do ritmo.
-- Curvas com overshoot passam dos valores dos keyframes: limitar opacidade e outros parâmetros à faixa válida.
+- Modelo: `crates/project/src/motion_curve.rs`. `MotionCurve` (Bézier, Bounce, Elastic, Spring, com intensidade, inverter e espelhar) e `MotionPath` (alças do trajeto, andado por distância). `Keyframe` ganhou `curve` e `path`, opcionais; o original os ignora e toca `interp`.
+- `ease()` em `keyframe.rs` usa a curva antes da interpolação simples: áudio e vídeo passam pela mesma função. Escolher Linear, Hold etc. apaga a curva (`set_interpolation`).
+- Comandos `motion.*`: `crates/engine/src/motion.rs`. Biblioteca do usuário em `motion-curves.json`, na pasta de dados. Sem pasta de dados (testes, engine puro) o keyframe novo continua Linear.
+- Painel: `crates/ui-egui/src/panels/motion.rs` (`PanelKind::Motion`). O editor segue a curva da seleção; todo ajuste é `motion.apply` com `merge`, um passo de desfazer por gesto.
+- Trajeto curvo no monitor: `panels/motion_path.rs`.
 
-## Motion blur (fase 3)
+## Motion blur (fase 3) — implementado
 
-Amostrar `motion_matrix` em vários instantes do obturador, por elemento, no caminho de GPU e de CPU. Preview com menos amostras; exportação com o valor configurado.
+Efeito `motion_blur` (Blur & Sharpen), um por clipe. `crates/render/src/motion_blur.rs` calcula os instantes do obturador e faz a média, em luz linear, das posições de `motion_matrix`; `item_layer_ex` chama. Gráficos são redesenhados em cada instante, então camadas animadas também borram. `RenderOptions::final_quality` (exportação e quadro exportado) usa as amostras de exportação; o resto usa as da prévia. Fora de `GPU_EFFECTS`: `gpu_chain` manda para a CPU só os quadros em que o clipe se move.
+
+## Nome e ícone
+
+`os_window.rs` (nome e `APP_ID`), `framework.rs`, `apps/filmcraft/build.rs`, `assets/app-icon/photomesa*`. O atualizador é desligado em `apps/filmcraft/src/main.rs`. Nomes de crates, formato `.fcproj` e variáveis `FILMCRAFT_*` não mudam, para facilitar o merge.
 
 ## Tracking (fases 4 e 5)
 

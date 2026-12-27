@@ -248,6 +248,12 @@ fn host_tags(hooks: &crate::HostHooks) -> Vec<String> {
     if let Some(tags) = hooks.system_languages.as_ref() {
         return tags();
     }
+    // the locale variables are not read on Windows and macOS: this names the language there, so the
+    // interface tests (written in English) can run on a computer set to another one
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(tag) = std::env::var("FILMCRAFT_LANG").ok().filter(|tag| !tag.is_empty()) {
+        return vec![tag];
+    }
     #[cfg(all(unix, not(any(target_vendor = "apple", target_os = "android"))))]
     {
         let var = |key: &str| std::env::var(key).ok();

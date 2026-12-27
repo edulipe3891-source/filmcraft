@@ -3987,6 +3987,7 @@ fn build() -> Vec<CommandSpec> {
                 let eff = p.get("effect").cloned().unwrap_or(json!("motion"));
                 let keyframe = bool_p(p, "keyframe").unwrap_or(false);
                 let interp = str_p(p, "interp").map(parse_interpolation);
+                let new_curve = s.motion.for_new_keyframes();
                 // an explicit `time` outside the clip keeps its keyframe there, before the start as after
                 // the end, so a ramp across a cut keeps its slope (#1055); the playhead is pinned to the clip
                 let at = time_p(s, p, "");
@@ -4091,6 +4092,7 @@ fn build() -> Vec<CommandSpec> {
                     {
                         e.params.insert(pid.clone(), filmcraft_project::Param::new(d.default.clone()));
                     }
+                    let video = crate::motion::is_video(e);
                     let (keyframes, v) = {
                         let prm = crate::masks::target_param(e, &pq, &pid).ok_or_else(|| bad("effects.setParam", format!("no param `{pid}`")))?;
                         let v = json_to_param(&prm.value, &val).ok_or_else(|| bad("effects.setParam", "value has the wrong type"))?;
@@ -4112,7 +4114,11 @@ fn build() -> Vec<CommandSpec> {
                             && prm.keyframes.len() > before
                             && let Ok(i) = prm.keyframes.binary_search_by_key(&mt, |k| k.time)
                         {
-                            prm.keyframes[i].interp = interp;
+                            prm.keyframes[i].set_interpolation(interp);
+                        } else if prm.keyframes.len() > before
+                            && let Ok(i) = prm.keyframes.binary_search_by_key(&mt, |k| k.time)
+                        {
+                            crate::motion::dress_new_key(prm, i, video, new_curve.as_ref());
                         }
                         (prm.keyframes.len(), v)
                     };
@@ -4158,6 +4164,7 @@ fn build() -> Vec<CommandSpec> {
                 let eff = p.get("effect").cloned().unwrap_or(json!("motion"));
                 let interp = str_p(p, "interp").map(parse_interpolation);
                 let ph = s.playhead();
+                let new_curve = s.motion.for_new_keyframes();
                 s.edit_sequence("Toggle Animation", |q, _, _| {
                     let (_, it) = q.find_item_mut(c).ok_or(filmcraft_edit::EditError::NoItem(c))?;
                     let mt = it.effect_time_at(ph.clamp(it.start, (it.end() - Tick(1)).max(it.start)));
@@ -4183,6 +4190,7 @@ fn build() -> Vec<CommandSpec> {
                     }
                     // Fill Alpha has no stopwatch. Other effects keep their existing command behavior.
                     let fill_alpha = u64_p(p, "mask").is_none() && e.effect == "lens_distortion" && pid == "fill_alpha";
+                    let video = crate::motion::is_video(e);
                     let prm = crate::masks::target_param(e, p, &pid).ok_or_else(|| bad("effects.toggleAnimation", "no such param"))?;
                     if fill_alpha && !prm.is_animated() {
                         return Err(bad("effects.toggleAnimation", format!("`{pid}` cannot be animated")));
@@ -4191,7 +4199,9 @@ fn build() -> Vec<CommandSpec> {
                     if let Some(interp) = interp
                         && let Some(key) = prm.keyframes.first_mut()
                     {
-                        key.interp = interp;
+                        key.set_interpolation(interp);
+                    } else if prm.is_animated() {
+                        crate::motion::dress_new_key(prm, 0, video, new_curve.as_ref());
                     }
                     Ok(())
                 })?;
@@ -4588,6 +4598,7 @@ fn build() -> Vec<CommandSpec> {
         cmd!("project.cleanUpBackups", "Clean Up Backups", [], None, r#"{"confirmation":str}"#, crate::folder_recovery::available, Session::clean_up_backups),
     ]);
     v.extend(crate::presets::commands());
+    v.extend(crate::motion::commands());
     v.extend(crate::export_tools::commands());
     v.extend(crate::transcript::commands());
     v.extend(crate::panels::commands());
@@ -4686,6 +4697,7 @@ fn keyframe_op(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
     let eff = p.get("effect").cloned().unwrap_or(json!("motion"));
     let at = time_p(s, p, "");
     let playhead = s.playhead();
+    let new_curve = s.motion.for_new_keyframes();
     let mtime = p.get("mediaTime").and_then(Value::as_i64).map(Tick);
     let to = p.get("to").and_then(Value::as_i64).map(Tick);
     let label = match op {
@@ -4720,6 +4732,7 @@ fn keyframe_op(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
             None
         };
         let fill_alpha = u64_p(p, "mask").is_none() && e.effect == "lens_distortion" && pid == "fill_alpha";
+        let video = crate::motion::is_video(e);
         let prm = crate::masks::target_param(e, p, &pid).ok_or_else(|| bad("keyframe", "no such param"))?;
         match op {
             "add" => {
@@ -4730,6 +4743,11 @@ fn keyframe_op(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
                 let added = !prm.remove_keyframe_at(mt_now);
                 if added {
                     prm.add_keyframe(mt_now);
+                    if p.get("interp").is_none_or(Value::is_null)
+                        && let Ok(i) = prm.keyframes.binary_search_by_key(&mt_now, |k| k.time)
+                    {
+                        crate::motion::dress_new_key(prm, i, video, new_curve.as_ref());
+                    }
                     let value = p.get("value");
                     let interp = str_p(p, "interp").map(parse_interpolation);
                     if (value.is_some() || interp.is_some())
@@ -4746,7 +4764,7 @@ fn keyframe_op(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
                             key.value = v;
                         }
                         if let Some(interp) = interp {
-                            key.interp = interp;
+                            key.set_interpolation(interp);
                         }
                     }
                 }
@@ -4786,7 +4804,7 @@ fn keyframe_op(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
             _ => {
                 let at = mtime.unwrap_or(mt_now);
                 let k = prm.keyframes.iter_mut().find(|k| k.time == at).ok_or_else(|| bad("keyframe", "no keyframe at that time"))?;
-                k.interp = interpolation_p(p);
+                k.set_interpolation(interpolation_p(p));
             }
         }
         Ok(reply)

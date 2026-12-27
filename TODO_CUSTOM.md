@@ -5,10 +5,15 @@
 - [x] Compilar o original em release, abrir com `FILMCRAFT_DATA_DIR` separado e verificar.
 - [x] Rodar os testes de `filmcraft-project`, `filmcraft-render`, `filmcraft-engine` e registrar as falhas que já existem.
 
-- [ ] Rodar os testes de interface (`filmcraft-ui-egui`) antes de mudar painéis, na fase 2.
+- [x] Rodar os testes de interface (`filmcraft-ui-egui`) (feito junto com as fases 2 e 3, não antes; resultados no registro).
 
 ## Aguardando o usuário
-- [ ] Testar a cópia da fase 1 e autorizar o início da fase 2.
+- [ ] Testar o PhotoMesa (fases 2 e 3) e autorizar a fase 4.
+
+## Melhorias possíveis nas fases 2 e 3
+- [ ] Alças do trajeto arrastáveis direto no monitor (hoje: reto, suave, arco e curvatura).
+- [ ] Motion Blur na GPU.
+- [ ] Trocar "FilmCraft" por "PhotoMesa" nos textos em outros idiomas.
 
 ## Antes da fase 6
 - [ ] Perguntar: qual IA é a reserva paga e que dados do projeto podem ser enviados.

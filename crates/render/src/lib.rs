@@ -26,6 +26,7 @@ pub mod lumetri_presets;
 pub mod luts;
 pub mod mask;
 pub mod mixer;
+pub mod motion_blur;
 pub mod multicam;
 pub mod offline;
 pub mod plan;
@@ -83,11 +84,14 @@ pub struct RenderOptions {
     /// Return the image in the sequence's working space (HDR exports, scopes) instead of
     /// converting it for an SDR monitor. Only matters for HDR / wide-gamut sequences.
     pub working_output: bool,
+    /// Finished frames (export, still frames): Motion Blur takes its full number of samples instead
+    /// of the preview's.
+    pub final_quality: bool,
 }
 
 impl Default for RenderOptions {
     fn default() -> Self {
-        Self { scale: 1.0, effects: true, depth: 0, captions: false, working_output: false }
+        Self { scale: 1.0, effects: true, depth: 0, captions: false, working_output: false, final_quality: false }
     }
 }
 
@@ -618,6 +622,13 @@ pub(crate) fn item_layer_ex(
     let lin = ((motion.a * motion.a + motion.b * motion.b).sqrt()).max((motion.c * motion.c + motion.d * motion.d).sqrt());
     let want = (lin * opts.scale as f64).clamp(1.0 / 64.0, 1.0) as f32;
     let pi = project.item(item.item)?;
+    // a graphic clip with no effect but Motion Blur
+    let graphic_alone = matches!(pi.kind, ItemKind::Graphic { .. })
+        && !item.has_opacity_masks()
+        && !item
+            .effects
+            .iter()
+            .any(|e| e.enabled && e.effect != motion_blur::ID && e.def().is_some_and(|d| !d.intrinsic) && !filmcraft_project::graphic::is_layer(e));
     if matches!(pi.kind, ItemKind::Graphic { .. }) && !(item.has_opacity_masks() || opts.effects && item.has_standard_effects()) {
         // vectors straight to the output: no resampling, crisp at any Motion scale
         let m = Affine::scale(opts.scale as f64, opts.scale as f64).then_apply(&motion);
@@ -625,6 +636,18 @@ pub(crate) fn item_layer_ex(
         graphic_clip::render_graphic(item, mt, src_size, &m, &mut canvas);
         let (op, bl) = opacity_blend(item, mt);
         return Some(Layer::Full { image: canvas, opacity: op, blend: bl, opaque: false });
+    }
+    let blur = if opts.effects { motion_blur::times(project, seq, item, t, opts, graphic_alone && motion_blur::layers_animated(item)) } else { None };
+    if graphic_alone && let Some(times) = &blur {
+        // each moment of the shutter drawn from the vectors, so animated layers blur too
+        let image = motion_blur::average(w, h, times, |at| {
+            let mut canvas = Image::new(w, h);
+            let m = motion_blur::placement(project, seq, item, src_size, at, opts.scale as f64, 1.0);
+            graphic_clip::render_graphic(item, item.effect_time_at(at), src_size, &m, &mut canvas);
+            canvas
+        })?;
+        let (op, bl) = opacity_blend(item, mt);
+        return Some(Layer::Full { image, opacity: op, blend: bl, opaque: false });
     }
     // plain media: nothing but the frame itself reaches the output
     let plain_media = matches!(pi.kind, ItemKind::Media(_) | ItemKind::Subclip { .. })
@@ -680,7 +703,14 @@ pub(crate) fn item_layer_ex(
         }
     }
     mask::apply_opacity_masks(&mut layer, item, mt, mask_scale);
-    let placed = if layer.w == w && layer.h == h && identity_placement(&m) { layer } else { layer.transformed(w, h, &m) };
+    let placed = if let Some(times) = &blur {
+        let scale = layer.w as f64 / src_size.0.max(1) as f64;
+        motion_blur::average(w, h, times, |at| layer.transformed(w, h, &motion_blur::placement(project, seq, item, src_size, at, opts.scale as f64, scale)))?
+    } else if layer.w == w && layer.h == h && identity_placement(&m) {
+        layer
+    } else {
+        layer.transformed(w, h, &m)
+    };
     let (op, bl) = opacity_blend(item, mt);
     Some(Layer::Full { image: placed, opacity: op, blend: bl, opaque: false })
 }
@@ -780,7 +810,14 @@ pub(crate) fn base_layer(
             media_image(project, seq, item, t, MediaFrame { src: &src, frame: &frame, n }, want)
         }
         ItemKind::Sequence(nested) => {
-            let sub = RenderOptions { scale: want, effects: opts.effects, depth: opts.depth + 1, captions: false, working_output: true };
+            let sub = RenderOptions {
+                scale: want,
+                effects: opts.effects,
+                depth: opts.depth + 1,
+                captions: false,
+                working_output: true,
+                final_quality: opts.final_quality,
+            };
             match item.multicam_angle(nested) {
                 // a multi-camera clip shows its angle's track only (nothing for an audio-only angle)
                 Some(angle) => match nested.angle_video_track_index(angle) {

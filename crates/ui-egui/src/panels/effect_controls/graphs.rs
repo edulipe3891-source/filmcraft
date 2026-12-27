@@ -154,10 +154,12 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, cell: Cell, at: Pa
                     };
                     let mut g = GraphKey::new(ids[i], at, value, keys::interpolation(key.interp)).key(tail);
                     if dimension == 0 {
-                        if !matches!(key.interp, Interpolation::Linear | Interpolation::Hold | Interpolation::EaseOut) {
+                        // a Motion curve sets a segment's pace; its handles are the Motion panel's
+                        let curved_in = i.checked_sub(1).and_then(|j| param.keyframes.get(j)).is_some_and(|k| k.curve.is_some());
+                        if !curved_in && !matches!(key.interp, Interpolation::Linear | Interpolation::Hold | Interpolation::EaseOut) {
                             g.in_handle = before.map(|before| (at - Tick(((at - before).0 as f64 * key.in_influence) as i64), value));
                         }
-                        if !matches!(key.interp, Interpolation::Linear | Interpolation::Hold | Interpolation::EaseIn) {
+                        if key.curve.is_none() && !matches!(key.interp, Interpolation::Linear | Interpolation::Hold | Interpolation::EaseIn) {
                             g.out_handle = after.map(|after| (at + Tick(((after - at).0 as f64 * key.out_influence) as i64), value));
                         }
                     }
