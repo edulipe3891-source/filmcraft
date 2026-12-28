@@ -53,3 +53,11 @@
 - Limite visto: girassol com ervilhas passando na frente o tempo todo ficou com 86 de 144 quadros duvidosos, até cerca de 20 px fora.
 - Fixture `masks_tests.rs`: a cobertura tinha a mesma estampa do objeto e se repetia a poucos pixels; ganhou estampa própria.
 - Testes: engine 1510, render 369, interface `--lib` 372, aprovados. Interface `it`: 960 aprovados e as 5 falhas conhecidas de `transitions_ui`. Clippy, formatação, `xtask layers` e `xtask assets` sem erros. Não executado: `xtask wasm`.
+
+## 2026-12-28 — Rastreador que pulava para a planta igual; Excluir e fechar lacuna sem pergunta
+- O emoji ainda ia embora: quando a planta ficava coberta, o rastreador assumia a planta idêntica ao lado. Agora, depois de escondido, o objeto só pode reaparecer até onde o movimento recente dele levaria; guarda até 5 aparências e tolera 1,5 s escondido.
+- Medido na gravação do usuário (cópia do projeto), em 19 plantas: antes 11 pulos em 114 rastreamentos; agora 0 em 114, e 0 em 114 começando em outros momentos. Cobertura de 95% e 91% dos quadros; o resto para e avisa. O emoji vinculado ficou na planta nos 144 quadros. Vídeos artificiais: erro médio 2,0 e 1,8 px.
+- Excluir e fechar lacuna, a pedido do usuário, não pergunta mais: exclui o clipe e fecha a lacuna na faixa dele; as outras ficam onde estão. Vale para menu e atalho. Se nada está no caminho, todas as faixas sincronizadas andam juntas, como no original.
+- Conferido na versão release com uma cópia do projeto do usuário: exclusão de 8 clipes sem pergunta, mudando só a faixa do clipe, e desfazer.
+- O teste `the_panel_tracks_corrects_and_hides` falhou uma vez com o PC ocupado: parava de esperar depois de 12 s, com o rastreamento ainda andando. Agora espera o fim.
+- Testes: engine 1511, edit 105, render 369, interface `--lib` 372, aprovados. Interface `it`: 960 aprovados e as 5 falhas conhecidas de `transitions_ui`. Clippy, formatação, `xtask layers` e `xtask assets` sem erros. Não executado: `xtask wasm`.

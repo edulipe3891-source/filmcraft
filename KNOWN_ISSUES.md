@@ -18,10 +18,11 @@
 - Assistente IA: não vê a imagem nem ouve o som; responde só com base na estrutura da edição. O resumo é enviado em cada pergunta.
 - Assistente IA: busca na web e criação de subagentes não são cobertas pelas regras de negação do `agy`; quem as interrompe é a terceira trava, no primeiro passo. O `agy` pode já ter iniciado esse passo quando é encerrado.
 - Painel solto em janela própria: a correção do Espaço vale só para a janela principal.
-- Excluir e fechar lacuna em um espaço vazio selecionado continua recusando quando outra faixa tem clipe no caminho; a pergunta aparece só para clipes.
+- Excluir e fechar lacuna em um espaço vazio selecionado continua recusando quando outra faixa tem clipe no caminho.
+- Excluir e fechar lacuna, com outro clipe no mesmo horário em outra faixa, move só a faixa do clipe excluído: o que vem depois nela sai de sincronia com as outras. Sem nada no caminho, todas as faixas sincronizadas andam juntas, como no original.
 - Rastreamento: segue posição, tamanho e rotação. Perspectiva (tela ou placa girando em profundidade) fica para a fase 5.
 - Rastreamento: precisa de detalhe dentro da região. Parede lisa, céu ou objeto totalmente borrado são recusados. Em movimento muito brusco só a posição é recuperada.
-- Rastreamento: o objeto pode sumir por até 0,6 s; mais que isso, para e avisa. Enquanto está coberto, a posição é estimada (linha reta) e o quadro fica marcado como duvidoso. Correção: ir ao quadro, arrastar a região e rastrear de novo.
+- Rastreamento: o objeto pode sumir por até 1,5 s; mais que isso, para e avisa. Enquanto está coberto, a posição é estimada (linha reta) e o quadro fica marcado como duvidoso. Correção: ir ao quadro, arrastar a região e rastrear de novo.
 - Rastreamento em jogos: objetos iguais lado a lado (várias plantas do mesmo tipo) podem confundir quando o objeto fica coberto por muito tempo. A região deve ser desenhada em um quadro em que nada passa na frente do objeto.
 - Cada rastreador vale para um clipe: se a gravação foi cortada em pedaços, cada pedaço precisa do seu.
 - Rastreamento longo quadro a quadro acumula um pequeno desvio; a correção manual resolve.

@@ -30,11 +30,17 @@ const MAX_WIDTH: f64 = 960.0;
 /// The short side a region should have in the frames that are measured.
 const FINE: f64 = 96.0;
 /// How long the object may be out of sight, in seconds and in frames at least, before a run ends.
-const DOUBTFUL: (f64, usize) = (0.6, 8);
+const DOUBTFUL: (f64, usize) = (1.5, 8);
 /// How often the look of the object that the next frames must still have is taken anew.
 const REFRESH: (f64, usize) = (0.5, 12);
 const DEFAULT_CONFIDENCE: f64 = 0.25;
-/// What it takes to go on in another place than expected.
+/// How many looks of the object are kept to know it by.
+const LOOKS: usize = 5;
+/// How alike two frames in a row are while nothing passes in front of the object.
+const SMOOTH: f64 = 0.8;
+/// What it takes to know it again after it was out of sight.
+const AGAIN: f64 = 0.5;
+/// What it takes to go on in another place than expected, or to become one of the looks.
 const SURE: f64 = 0.7;
 const LABEL: &str = "Track Motion";
 
@@ -365,6 +371,24 @@ pub enum Outcome {
     Lost(u64, &'static str),
 }
 
+/// The most something seen at these places moved within `gap` frames.
+fn went(seen: &std::collections::VecDeque<(i64, Vec2)>, gap: i64) -> f64 {
+    let (Some(first), Some(last)) = (seen.front(), seen.back()) else { return 0.0 };
+    // seen for less long than that: as if it went on
+    let span = (last.0 - first.0).min(gap).max(1);
+    let mut from = 0;
+    let mut most = 0.0f64;
+    for (n, c) in seen {
+        while seen.get(from + 1).is_some_and(|(m, _)| n - m >= span) {
+            from += 1;
+        }
+        if let Some((_, was)) = seen.get(from).filter(|(m, _)| n - m >= span) {
+            most = most.max((*c - *was).length());
+        }
+    }
+    most * gap as f64 / span as f64
+}
+
 /// A running measurement.
 pub struct PendingTracking {
     pub job: u64,
@@ -475,6 +499,10 @@ fn start(s: &mut Session, p: &Value) -> Result<Value> {
         let mut colours: Option<Palette> = None;
         // clip pixels per frame, once it was seen moving
         let mut speed: Option<Vec2> = None;
+        // the frames it was surely seen in lately, and where: what sways in its place does not turn up
+        // elsewhere because something passed in front of it
+        let mut seen_at: std::collections::VecDeque<(i64, Vec2)> = std::collections::VecDeque::new();
+        let (memory, moment) = ((2.0 * fps).ceil() as usize, ((0.07 * fps).round() as i64).max(1));
         let mut done = 0u64;
         let mut stopped = false;
         let mut lost = None;
@@ -483,13 +511,17 @@ fn start(s: &mut Session, p: &Value) -> Result<Value> {
         // the last frame the object was seen in, which every new frame is measured against: measuring
         // against a frame in which it is covered would go on with what covers it
         let mut at = first;
-        // an older look at it, against changing over to something else little by little
-        let mut old: Option<(Look, f64, TrackSample, usize)> = None;
+        // how it looked when the region was drawn, and the sure looks since: against changing over to
+        // something else little by little
+        let mut looks: Vec<(Look, f64, TrackSample)> = Vec::new();
+        let mut age = 0usize;
+        let mut steady = 0usize;
         let mut prev = read(from);
         if prev.is_none() {
             lost = Some("a frame can't be read");
         } else {
             colours = prev.as_ref().map(|(a, k)| a.palette(&shape(*k, &first)));
+            looks.extend(read(from).map(|(a, k)| (a, k, first)));
             lock(&out).push(first);
         }
         for step in 1..=steps as i64 {
@@ -508,36 +540,49 @@ fn start(s: &mut Session, p: &Value) -> Result<Value> {
             let side = tracker.size.x.max(tracker.size.y) * at.scale;
             // out of sight it goes on as it did, for a moment
             let coast = 0.15 * fps;
-            let to = at.center + speed.unwrap_or(Vec2::ZERO) * (1.0 + coast * (1.0 - (-(gap - 1.0) / coast).exp()));
+            let expected = at.center + speed.unwrap_or(Vec2::ZERO) * (1.0 + coast * (1.0 - (-(gap - 1.0) / coast).exp()));
             // it may be further from there the longer it was out of sight
             let near = if speed.is_some() { (side * 0.6).max(w * 0.06 * (45.0 / fps).min(1.0)) } else { side.max(w * 0.12 * (30.0 / fps).min(1.0)) };
             let reach = (near + w * 0.3 * (gap - 1.0) / fps).min(near.max(w * 0.2));
-            // it must still look as it did a moment ago
+            // as far as it can have gone, by what was seen of it
+            let free = side * 0.35 + 1.5 * went(&seen_at, gap as i64);
+            let reach = if missed.is_empty() { reach } else { reach.min(free + (expected - at.center).length()) };
+            // it must still look as it did
             let check = |mut x: TrackSample| {
-                if let Some((o, ko, was, _)) = &old {
+                let to = Affine::scale(kb, kb).then_apply(&x.matrix());
+                let like = |(o, ko, was): &(Look, f64, TrackSample)| {
                     let from = Affine::scale(*ko, *ko).then_apply(&was.matrix());
-                    let to = Affine::scale(kb, kb).then_apply(&x.matrix());
-                    let like = from.inverse().and_then(|i| compare(o, &b, &shape(*ko, was), &to.then_apply(&i))).unwrap_or(0.0);
-                    x.confidence = x.confidence.min(((like - 0.1) / 0.4).clamp(0.0, 1.0));
-                }
+                    from.inverse().and_then(|i| compare(o, &b, &shape(*ko, was), &to.then_apply(&i))).unwrap_or(0.0)
+                };
+                let like = looks.iter().map(like).fold(0.0, f64::max);
+                x.confidence = x.confidence.min(((like - 0.25) / 0.35).clamp(0.0, 1.0));
                 if let Some(c) = &colours {
                     let shared = c.shared(&b.palette(&shape(kb, &x)));
                     x.confidence *= ((shared - 0.15) / 0.25).clamp(0.0, 1.0);
                 }
-                // found again away from where it should be: only when there is little doubt
-                if !missed.is_empty() && x.confidence < SURE && (x.center - to).length() > side * 0.5 {
+                // somewhere it is not expected: never after it was out of sight, else only when there is little doubt
+                let off = (x.center - at.center).length();
+                // and the further from where it was seen, the surer
+                let need = min_confidence + (AGAIN - min_confidence).max(0.0) * (off / (side * 0.35)).min(1.0);
+                if (off > free && (!missed.is_empty() || x.confidence < SURE)) || (!missed.is_empty() && x.confidence < need) {
                     x.confidence = 0.0;
                 }
                 x
             };
-            let mut next = measure((a, ka), &at, (&b, kb), t, to, reach).map(check);
-            // what covers it may already be in its last sighting: go by the look before that
-            if next.is_none_or(|x| x.confidence < min_confidence)
-                && let Some((o, ko, was, _)) = &old
-                && let Some(x) = measure((o, *ko), was, (&b, kb), t, to, reach).map(check)
-                && next.is_none_or(|y| x.confidence > y.confidence)
-            {
-                next = Some(x);
+            let seen_on = measure((a, ka), &at, (&b, kb), t, expected, reach);
+            // frames in a row that went on from the one before without a break
+            steady = if seen_on.is_some_and(|x| x.confidence >= SMOOTH) { steady + 1 } else { 0 };
+            let mut next = seen_on.map(check);
+            // what covers it may already be in its last sighting: go by the looks before that
+            for (o, ko, was) in looks.iter().rev() {
+                if next.is_some_and(|x| x.confidence >= min_confidence) {
+                    break;
+                }
+                if let Some(x) = measure((o, *ko), was, (&b, kb), t, expected, reach).map(check)
+                    && next.is_none_or(|y| x.confidence > y.confidence)
+                {
+                    next = Some(x);
+                }
             }
             if next.is_none() && step == 1 {
                 lost = Some("not enough detail inside the region");
@@ -569,13 +614,29 @@ fn start(s: &mut Session, p: &Value) -> Result<Value> {
             prog.done.store(step as u64, Ordering::Relaxed);
             *lock(&prog.status) = format!("Frame {step} of {steps} · {:.0}% sure", next.confidence * 100.0);
             if sure {
-                let v = (next.center - at.center) * (1.0 / gap);
-                speed = Some(speed.map_or(v, |s| (s + v) * 0.5));
+                if seen_at.is_empty() {
+                    seen_at.push_back((0, at.center));
+                }
+                seen_at.push_back((step, next.center));
+                if seen_at.len() > memory {
+                    seen_at.pop_front();
+                }
+                let since = seen_at.iter().rev().find(|(n, _)| step - n >= moment).or(seen_at.front());
+                speed = since.map(|(n, c)| (next.center - *c) * (1.0 / (step - n).max(1) as f64));
                 let seen = prev.replace((b, kb));
-                if old.as_ref().is_none_or(|(.., age)| *age >= refresh) {
-                    old = seen.map(|(a, ka)| (a, ka, at, 0));
-                } else if let Some((.., age)) = &mut old {
-                    *age += 1;
+                age += 1;
+                // a new look when it is the known object without a doubt, or when it changed its pose little by little
+                let known = age >= refresh && at.confidence >= SURE;
+                let posed = age >= refresh / 4 && steady > refresh / 4 && at.confidence < SURE;
+                if (known || posed)
+                    && let Some((a, ka)) = seen
+                {
+                    // the first one stays, the oldest of the others makes room
+                    if looks.len() >= LOOKS {
+                        looks.remove(1);
+                    }
+                    looks.push((a, ka, at));
+                    age = 0;
                 }
                 at = next;
             }

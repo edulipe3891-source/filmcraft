@@ -1,5 +1,5 @@
-//! What a person does right after a click on the Timeline: Space plays, and Ripple Delete asks about the other tracks
-//! in the way instead of doing nothing they can see.
+//! What a person does right after a click on the Timeline: Space plays, and Ripple Delete closes the gap on the clip's
+//! own track even when another track has a clip at the same time.
 
 use crate::support::{Drive, Launch, builder, demo_session, driver, with_snapshots};
 use egui::{Key, Modifiers};
@@ -84,26 +84,38 @@ fn space_types_in_a_clicked_field() {
 }
 
 #[test]
-fn ripple_delete_asks_when_another_track_is_in_the_way() {
-    let mut d = Driver::open(demo_session(), with_snapshots(builder()));
-    let clip = d.first_clip();
-    // the picture without its sound, as after an unlink
-    d.exec("timeline.select", json!({"clips": [clip], "linked": false}));
-    d.exec("clip.link", json!({}));
-    d.exec("timeline.select", json!({"clips": [clip], "linked": false}));
-    let project = d.app().session.project.clone();
-    d.menu("edit.rippleDelete");
-    assert_eq!(d.app().session.project, project, "nothing changes before the answer");
-    d.snapshot("ripple-delete-question", None);
-    d.click("rippleDelete.cancel");
-    assert_eq!(d.app().session.project, project);
-    let end = d.app().session.active_sequence().unwrap().duration();
-    d.menu("edit.rippleDelete");
-    d.click("rippleDelete.cut");
-    d.click("rippleDelete.ok");
-    d.frames(2);
-    let seq = d.app().session.active_sequence().unwrap();
-    assert!(seq.find_item(filmcraft_project::ClipId(clip)).is_none() && seq.duration() < end, "the gap closed on every track");
-    d.exec("edit.undo", json!({}));
-    assert_eq!(d.app().session.project, project, "one undo step");
+fn ripple_delete_closes_the_gap_on_the_clips_own_track_and_leaves_the_others() {
+    for command in ["edit.rippleDelete", "timeline.delete"] {
+        let mut d = Driver::open(demo_session(), with_snapshots(builder()));
+        let clip = d.first_clip();
+        // the picture without its sound, as after an unlink: the sound is in the way
+        d.exec("timeline.select", json!({"clips": [clip], "linked": false}));
+        d.exec("clip.link", json!({}));
+        d.exec("timeline.select", json!({"clips": [clip], "linked": false}));
+        let project = d.app().session.project.clone();
+        let before = d.app().session.active_sequence().unwrap().clone();
+        let id = filmcraft_project::ClipId(clip);
+        let (track, gone) = before.find_item(id).map(|(track, item)| (track, item.range())).unwrap();
+        if command == "timeline.delete" {
+            let ctx = d.harness.ctx.clone();
+            filmcraft_ui_egui::menus::invoke(d.app(), &ctx, command, json!({"ripple": true})).unwrap();
+        } else {
+            d.menu(command);
+        }
+        d.frames(2);
+        let after = d.app().session.active_sequence().unwrap().clone();
+        assert!(after.find_item(id).is_none(), "{command}: deleted at once, with no question");
+        for (was, is) in before.all_tracks().zip(after.all_tracks()) {
+            if was.id != track {
+                assert_eq!(was.items, is.items, "{command}: the other tracks stay where they are");
+                continue;
+            }
+            let expected: Vec<_> =
+                was.items.iter().filter(|i| i.id != id).map(|i| (i.id, if i.start >= gone.end() { i.start - gone.duration } else { i.start })).collect();
+            assert!(!expected.is_empty(), "something follows the deleted clip");
+            assert_eq!(is.items.iter().map(|i| (i.id, i.start)).collect::<Vec<_>>(), expected, "{command}: the gap closed");
+        }
+        d.exec("edit.undo", json!({}));
+        assert_eq!(d.app().session.project, project, "{command}: one undo step");
+    }
 }

@@ -36,14 +36,14 @@ Efeito `motion_blur` (Blur & Sharpen), um por clipe. `crates/render/src/motion_b
 
 ## Espaço e Excluir e fechar lacuna
 - `app/pointer_space.rs`: plugin do egui registrado depois do runtime. O framework deixa o teclado no último item clicado, e lá o Espaço ativava esse item. Se o foco veio do mouse, o plugin solta o foco enquanto o Espaço está apertado, para o atalho rodar, e o devolve depois. Se veio do Tab, o Espaço continua sendo do controle. Só age no modo Editar, sem diálogo aberto e fora de campos de texto.
-- `edit.rippleDelete` aceita `others: "cut" | "keep"` (`ripple_delete_items_with`, no crate `edit`). Sem ele, recusa como no original. A interface pergunta em `panels/ripple_delete.rs`; CLI e IA passam o parâmetro.
+- `edit.rippleDelete` aceita `others: "cut" | "keep"` (`ripple_delete_items_with`, no crate `edit`). Sem ele, recusa como no original. Menu e atalho passam `keep` (`menus.rs`), sem perguntar; CLI e IA escolhem.
 
 ## Rastreamento 2D (fase 4) — implementado
 - Dados: `crates/project/src/tracker.rs`. `TrackItem.trackers` (campo opcional; o original o ignora e o apaga ao salvar). Medidas por quadro da mídia, em pixels do clipe: centro, tamanho, rotação, confiança, manual. Suavização e correção manual são calculadas ali; suavizar não altera as medidas.
 - Um passo: `crates/render/src/follow.rs`. Usa `track.rs` e confere a semelhança da imagem; se falhar ou destoar (salto, borrão), procura em volta, só posição.
 - Comandos `tracking.*` e o trabalho em segundo plano: `crates/engine/src/tracking.rs`. Cada quadro é medido contra o último em que o objeto foi reconhecido, nunca contra um quadro duvidoso, e conferido com uma imagem mais antiga (a cada 12 quadros): sem isso o rastreador passava a seguir o que cobria o objeto. 8 quadros seguidos sem reconhecer encerram o rastreio.
 - Em que vídeo cai uma região nova: `tracking::video_at` (o vídeo selecionado que está ali, senão o de cima). Imagem selecionada nunca é rastreada: ela é o que vai seguir. `tracking.add` com `"space":"sequence"` recebe a posição na imagem do Programa.
-- `crates/render/src/follow.rs` olha só em volta da região (`Expect`: para onde o objeto deve ter ido e até que distância procurar), compara também as cores (`Look`) e descarta lugares onde já havia algo igual. Região pequena é medida em resolução maior (`FINE`).
+- `crates/render/src/follow.rs` olha só em volta da região (`Expect`: para onde o objeto deve ter ido e até que distância procurar), compara também as cores (`Look`) e descarta lugares onde já havia algo igual. Depois de escondido, o objeto só pode reaparecer até onde seu movimento recente (`went`) o levaria; ele é comparado com até 5 aparências guardadas (`LOOKS`). Região pequena é medida em resolução maior (`FINE`).
 - `tracking.apply` grava keyframes comuns no Movimento do clipe ou no caminho de uma máscara (mantém só os necessários). **Não é vínculo vivo**: depois de corrigir, vincular de novo. `tracking.censor` cria mosaico ou desfoque com máscara que segue.
 - Interface: `panels/tracking.rs` (painel) e `panels/tracking_monitor.rs` (região, trajeto e arraste na imagem; só age com o painel aberto e o cursor sobre a região).
 

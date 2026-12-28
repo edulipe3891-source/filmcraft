@@ -197,6 +197,8 @@ pub(crate) fn truth(k: f64) -> filmcraft_geom::Affine {
 thread_local! {
     /// The frames of `Moving` in which something else is in front of the disc.
     pub(crate) static COVERED: std::cell::RefCell<std::ops::Range<i64>> = const { std::cell::RefCell::new(0..0) };
+    /// Two still objects of the same picture instead of the moving one.
+    pub(crate) static TWINS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 impl filmcraft_media::MediaSource for Moving {
@@ -208,6 +210,9 @@ impl filmcraft_media::MediaSource for Moving {
         let k = rate.frame_at(req.time) as f64;
         let inv = truth(k).inverse().unwrap();
         let covered = COVERED.with_borrow(|c| c.contains(&(k as i64)));
+        let twins = TWINS.get();
+        // both sway a little, as plants do
+        let sway = 6.0 * (k * 0.4).sin();
         let (w, h) = (320usize, 240usize);
         let mut px = vec![0u8; w * h * 4];
         for y in 0..h {
@@ -216,7 +221,12 @@ impl filmcraft_media::MediaSource for Moving {
                 for (ox, oy) in [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)] {
                     let p = filmcraft_geom::Vec2::new(x as f64 + ox, y as f64 + oy);
                     let o = inv.apply(p);
-                    acc += if covered && p.y > 40.0 {
+                    let twin = [90.0, 200.0].map(|x| p - filmcraft_geom::Vec2::new(x + sway, 120.0)).into_iter().find(|o| o.length() < 40.0);
+                    acc += if twins && covered && p.x < 145.0 {
+                        texture(p.y * 1.7 + 3000.0, p.x * 0.6 + 40.0)
+                    } else if twins {
+                        twin.map_or(0.3, |o| texture(o.x + 200.0, o.y + 300.0))
+                    } else if covered && p.y > 40.0 {
                         // of another grain: with the same one it repeats the object's picture a few pixels away
                         texture(p.y * 1.7 + 3000.0, p.x * 0.6 + 40.0)
                     } else if o.length() < 70.0 {

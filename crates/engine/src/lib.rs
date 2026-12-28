@@ -64,7 +64,6 @@ pub mod raw_settings;
 pub mod recent_projects;
 pub mod relink;
 pub mod remix;
-pub mod ripple_choice;
 pub mod rolls;
 pub mod scene_detect;
 pub mod scopes;

@@ -738,6 +738,21 @@ fn route(
     result
 }
 
+/// From a menu or a key, Ripple Delete works where the user pointed: a clip of another track in the way stays where it
+/// is. Scripts and agents get the engine's refusal and choose with `others`.
+fn ripple_only_here(id: &str, menu: bool, params: &mut Value) {
+    let ripple = id == "edit.rippleDelete" || (id == "timeline.delete" && params.get("ripple").and_then(Value::as_bool) == Some(true));
+    if !menu || !ripple {
+        return;
+    }
+    if params.is_null() {
+        *params = json!({});
+    }
+    if let Some(object) = params.as_object_mut() {
+        object.entry("others").or_insert_with(|| json!("keep"));
+    }
+}
+
 fn route_command(
     app: &mut FilmcraftApp,
     ctx: &egui::Context,
@@ -965,9 +980,7 @@ fn route_command(
     if id == "discord.activity" {
         return crate::panels::discord_form::open(app, ctx);
     }
-    if menu && let Some(r) = crate::panels::ripple_delete::route(app, ctx, id, &params) {
-        return r;
-    }
+    ripple_only_here(id, menu, &mut params);
     // New Project's form asks for what a script passes.
     if menu && id == "file.newProject" && params.as_object().is_none_or(|p| p.is_empty()) {
         return crate::panels::new_project::open(app, ctx);

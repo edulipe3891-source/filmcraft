@@ -124,12 +124,7 @@ fn the_panel_tracks_corrects_and_hides() {
     d.exec("tracking.add", json!({"clip": clip}));
     d.frames(2);
     d.click("tracking.forward");
-    let mut seen = 0;
-    while seen < 600 && !d.app().session.tracking_jobs.is_empty() {
-        d.frames(1);
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        seen += 1;
-    }
+    d.wait_until("the tracking to end", |d| d.app().session.tracking_jobs.is_empty());
     d.frames(3);
     let t = d.trackers();
     let n = t[0]["frames"].as_u64().unwrap();

@@ -237,3 +237,22 @@ fn trackers_are_saved_with_the_project_and_follow_a_cut() {
     std::sync::Arc::make_mut(&mut s.project).sequence_mut(seq).unwrap().find_item_mut(clip).unwrap().1.start = Tick(RATE.tick_of(20).0);
     assert_eq!(crate::tracking::place(&s, sel, RATE.tick_of(25)).unwrap(), was);
 }
+
+/// A still object behind a passing cover, with its exact twin beside it: it is found again where it was.
+#[test]
+fn a_covered_object_is_not_taken_for_its_twin() {
+    use crate::masks_tests::{COVERED, TWINS};
+    let (mut s, ..) = scene(0);
+    TWINS.set(true);
+    COVERED.set(8..16);
+    let tracker = s.state.selected_tracker.unwrap();
+    run(&mut s, "tracking.set", json!({"tracker": tracker.tracker, "center": [90, 120], "size": [60, 60]}));
+    run(&mut s, "tracking.start", json!({"wait": true, "frames": 40}));
+    COVERED.set(0..0);
+    TWINS.set(false);
+    let got = samples(&s);
+    assert_eq!(got.len(), 41, "{:?}", s.tracking_notes);
+    for g in &got {
+        assert!((g.center - Vec2::new(90.0, 120.0)).length() < 14.0, "{g:?}");
+    }
+}

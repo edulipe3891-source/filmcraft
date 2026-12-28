@@ -61,7 +61,6 @@ pub mod project_views;
 pub(crate) mod recovery;
 pub mod reference;
 pub mod remix;
-pub(crate) mod ripple_delete;
 pub(crate) mod save_prompts;
 pub mod scopes;
 pub mod script;
