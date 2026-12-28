@@ -71,3 +71,8 @@
 - Agora entram também as faixas escondidas entre duas marcadas e as que ficam além da borda que o retângulo ultrapassa. Faixa bloqueada escondida fica de fora. `panels/timeline/sweep.rs`.
 - Conferido na versão release com uma cópia do projeto do usuário: roda na régua e barra de baixo só andam (zoom igual antes e depois); retângulo de V1 até A3 com A1 fora da tela marca os quatro, a exclusão tira os quatro e desfazer devolve tudo.
 - Testes das duas correções de 28/12: interface `--lib` 372 aprovados; `it` 963 aprovados e as 5 falhas conhecidas de `transitions_ui`. Clippy, formatação, `xtask layers` e `xtask assets` sem erros. O engine não mudou. Não executado: `xtask wasm`.
+
+## 2026-12-28 — Arrastar com a rodinha do mouse apertada
+- O usuário explicou que o problema principal era este: apertar a rodinha para mover a linha do tempo, em cima da linha entre as faixas, mudava a altura da faixa. Repetido na cópia do projeto: altura 60 → 78 e a linha do tempo parada. Sobre a régua e os cabeçalhos ela não fazia nada. Vem da biblioteca do original.
+- Agora a rodinha apertada só move, de qualquer lugar da linha do tempo. `app/timeline_travel.rs`.
+- Conferido na versão release com a cópia do projeto do usuário: 13 lugares, sempre 90 pontos andados em 90 arrastados, sem mudar altura, zoom, divisão nem clipe. Interface `--lib` 372 aprovados; `it` 964 aprovados e as 5 falhas conhecidas de `transitions_ui`. Clippy, formatação, `xtask layers` e `xtask assets` sem erros. Não executado: `xtask wasm`.

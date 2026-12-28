@@ -237,3 +237,49 @@ fn the_shortest_zoom_bar_thumb_moves_wherever_it_is_held() {
     d.frames(30);
     assert!(d.view().1 < 5.);
 }
+
+/// A drag with the wheel button only moves the Timeline, wherever it starts: on a clip, a cut, the line between two
+/// tracks, the divider, the ruler or a header. It changes no height, no zoom and no clip.
+#[test]
+fn a_drag_with_the_wheel_button_moves_the_timeline_from_anywhere() {
+    let mut d = Driver::demo();
+    let project = d.app().session.project.clone();
+    d.set_view(4., 60.);
+    let (v1, a1, ruler) = (d.rect("timeline.track.V1"), d.rect("timeline.track.A1"), d.rect("timeline.ruler"));
+    let lane = d.rect("timeline.tracks")[0];
+    let edge = d.app().session.active_sequence().unwrap().video_tracks[0].items[1].start.seconds();
+    let cut = lane + ((edge - 4.) * 60.) as f32;
+    let x = lane + 300.;
+    let shape = |d: &mut Driver| {
+        let t = &d.app().ui.timeline;
+        (t.video_track_h, t.audio_track_h, t.split, t.header_w, t.time.points_per_second)
+    };
+    let before = shape(&mut d);
+    let mut places = vec![("clip", x, v1[1] + 20.), ("cut", cut, v1[1] + 20.), ("ruler", x, ruler[1] + 40.), ("header", lane - 20., v1[1] + 20.)];
+    places.extend([-3., -1., 0., 1.].map(|by| ("line above V1", x, v1[1] + by)));
+    places.extend([-3., 0., 2.].map(|by| ("line below V1", x, v1[1] + v1[3] + by)));
+    places.extend([-2., 0., 2.].map(|by| ("line above A1", x, a1[1] + by)));
+    places.extend([-2., 0.].map(|by| ("line below A1", lane - 20., a1[1] + a1[3] + by)));
+    for (place, x, y) in places {
+        d.set_view(4., 60.);
+        let button = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Middle, pressed, modifiers: egui::Modifiers::NONE };
+        let from = egui::pos2(x, y);
+        d.harness.input_mut().events.push(egui::Event::PointerMoved(from));
+        d.frames(1);
+        d.harness.input_mut().events.push(button(from, true));
+        d.frames(1);
+        for step in 1..=6 {
+            d.harness.input_mut().events.push(egui::Event::PointerMoved(from - egui::vec2(10. * step as f32, 0.)));
+            d.frames(1);
+        }
+        d.harness.input_mut().events.push(button(from - egui::vec2(60., 0.), false));
+        d.frames(3);
+        assert!((d.view().0 - 5.).abs() < 0.001, "{place} at {x},{y}: 60 points are a second, {:?}", d.view());
+        assert_eq!(shape(&mut d), before, "{place} at {x},{y}");
+        let start = d.view();
+        d.harness.input_mut().events.push(egui::Event::PointerMoved(from));
+        d.frames(2);
+        assert_eq!(d.view(), start, "{place}: it ends with the button");
+    }
+    assert!(std::sync::Arc::ptr_eq(&project, &d.app().session.project), "no clip changed");
+}

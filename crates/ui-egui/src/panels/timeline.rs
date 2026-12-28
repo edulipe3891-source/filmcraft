@@ -270,6 +270,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
     };
     let wheel_input = ctx.plugin_or_default::<HeaderWheel>();
     wheel_input.lock().apply(app, &ctx, seq_id);
+    crate::app::timeline_travel::apply(&ctx, &mut app.ui.timeline, seq.duration());
     refit_after_first_clip(&mut app.ui.timeline, seq.duration().seconds() <= 0.0);
     let tip = app.tl.preview.tip();
     let palette = label_palette(app);
@@ -359,7 +360,9 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
         }));
         if let (Some(axis), Some(left)) = (&output.axis, output.rows.first().map(|row| row.lane_left)) {
             let top = output.rows.iter().map(|row| row.visible.top()).fold(f32::INFINITY, f32::min);
-            crate::app::timeline_travel::shown(ui, response.rect, (left, top), axis, app.session.prefs.timeline.mouse_scrolling == "horizontal");
+            let sounds = output.rows.iter().filter(|row| row.kind == craft::timeline::TrackKind::Audio);
+            let sounds = sounds.map(|row| row.visible.top()).fold(f32::INFINITY, f32::min);
+            crate::app::timeline_travel::shown(ui, response.rect, (left, top, sounds), axis, app.session.prefs.timeline.mouse_scrolling == "horizontal");
         }
         app.tl.rows = output.rows;
         app.tl.axis = output.axis;
