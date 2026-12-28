@@ -28,6 +28,7 @@ mod menus;
 pub(super) mod model;
 mod preview;
 mod probe;
+mod sweep;
 mod toolbar;
 mod waveforms;
 
@@ -56,6 +57,8 @@ pub struct TlState {
     pub thumbs: clips::ThumbWants,
     /// The live gesture preview.
     pub preview: preview::Preview,
+    /// Where the running box selection began.
+    sweep: Option<sweep::Began>,
     /// The open Timeline menu.
     pub menus: menus::TimelineMenus,
     /// Last frame's rows, for the control channel's point queries.
@@ -354,6 +357,10 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
             header.max.x = header.max.x.min(row.lane_left);
             header.is_positive().then_some((header, row.kind))
         }));
+        if let (Some(axis), Some(left)) = (&output.axis, output.rows.first().map(|row| row.lane_left)) {
+            let top = output.rows.iter().map(|row| row.visible.top()).fold(f32::INFINITY, f32::min);
+            crate::app::timeline_travel::shown(ui, response.rect, (left, top), axis, app.session.prefs.timeline.mouse_scrolling == "horizontal");
+        }
         app.tl.rows = output.rows;
         app.tl.axis = output.axis;
         app.tl.zones = Some(output.zones);
@@ -366,7 +373,9 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
     if let Some(error) = &output.timecode_error {
         app.ui.status = craft::ui::runtime::env::Env::of(ui).words::<craft::timeline::ui::TimecodeWords>().message(error);
     }
-    edits::apply(app, &ctx, output.edits);
+    let mut edits = output.edits;
+    sweep::reach_hidden(app, &ctx, &mut edits);
+    edits::apply(app, &ctx, edits);
     if let Some(time) = output.toolbar.as_ref().and_then(|toolbar| menus::time_field(ui, response.rect, toolbar)) {
         super::time_display::menu(app, ui, &time, "timeline.timecode");
     }

@@ -36,6 +36,7 @@ Efeito `motion_blur` (Blur & Sharpen), um por clipe. `crates/render/src/motion_b
 
 ## Espaço e Excluir e fechar lacuna
 - `app/pointer_space.rs`: plugin do egui registrado depois do runtime. O framework deixa o teclado no último item clicado, e lá o Espaço ativava esse item. Se o foco veio do mouse, o plugin solta o foco enquanto o Espaço está apertado, para o atalho rodar, e o devolve depois. Se veio do Tab, o Espaço continua sendo do controle. Só age no modo Editar, sem diálogo aberto e fora de campos de texto.
+- `app/timeline_travel.rs`: plugin do egui registrado depois do runtime, como o do Espaço. Ajusta a entrada antes de a biblioteca ler: roda sobre a régua vira rolagem no tempo (quando a preferência é rolar o tempo) e o ponteiro sobre a barra de zoom no tamanho mínimo vai para o meio da área que a biblioteca de fato clica. As medidas (16 e 40 pontos) são as da biblioteca; um teste avisa se mudarem.
 - `edit.rippleDelete` aceita `others: "cut" | "keep"` (`ripple_delete_items_with`, no crate `edit`). Sem ele, recusa como no original. Menu e atalho passam `keep` (`menus.rs`), sem perguntar; CLI e IA escolhem.
 
 ## Rastreamento 2D (fase 4) — implementado

@@ -15,6 +15,7 @@ mod playback;
 pub(crate) mod pointer_space;
 mod prefs;
 mod textures;
+pub(crate) mod timeline_travel;
 mod window;
 
 impl FilmcraftApp {

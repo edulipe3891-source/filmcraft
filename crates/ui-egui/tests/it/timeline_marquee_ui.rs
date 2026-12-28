@@ -129,3 +129,66 @@ fn the_box_selects_captions_it_touches() {
     let left = d.exec("captions.list", json!({}))["tracks"][0]["captions"].as_array().unwrap().len();
     assert_eq!(left, 1, "both boxed captions became graphics");
 }
+
+/// A box over the video tracks and past the last sound in sight also takes the sounds scrolled out of sight, above and
+/// below; one that stays inside the tracks in sight does not, and Escape puts everything back.
+#[test]
+fn the_box_takes_the_tracks_scrolled_out_of_sight() {
+    let mut d = Driver::demo();
+    let (_, video, _, rv, start) = d.setup();
+    // Four more sounds at the time of the last clip, each on a track of its own and linked to nothing.
+    d.exec("clip.link", json!({"clips": [video]}));
+    d.exec("sequence.addTracks", json!({"video": 0, "audio": 4}));
+    let sounds: Vec<u64> = {
+        let seq = d.app().session.active_sequence().unwrap().clone();
+        let source = seq.audio_tracks.iter().flat_map(|t| &t.items).next_back().unwrap().clone();
+        let at = seq.find_item(ClipId(video)).unwrap().1.range();
+        let active = d.app().session.state.active_sequence.unwrap();
+        let mut project = (*d.app().session.project).clone();
+        let q = project.sequence_mut(active).unwrap();
+        let mut ids = Vec::new();
+        for (n, track) in q.audio_tracks.iter_mut().enumerate() {
+            let mut clip = source.clone();
+            (clip.id, clip.link, clip.start, clip.duration) = (ClipId(990_000 + n as u64), None, at.start, at.duration);
+            track.items = vec![clip];
+            ids.push(990_000 + n as u64);
+        }
+        d.app().session.project = std::sync::Arc::new(project);
+        ids
+    };
+    d.app().ui.timeline.a_scroll = 80.0;
+    d.frames(4);
+    let seen: Vec<bool> = {
+        let app = d.app();
+        let seq = app.session.active_sequence().unwrap();
+        seq.audio_tracks.iter().map(|t| app.tl.rows.iter().any(|r| r.track.0 == t.id.0 && r.visible.height() >= 1.0)).collect()
+    };
+    assert!(!seen[0] && seen.contains(&true) && !seen[seen.len() - 1], "sounds hidden above and below: {seen:?}");
+    let bottom = d.app().tl.rows.iter().map(|r| r.visible.bottom()).fold(0.0, f32::max);
+    let last_seen = seen.iter().rposition(|s| *s).unwrap();
+    d.exec("edit.deselectAll", json!({}));
+
+    d.send(egui::Event::PointerMoved(start));
+    d.button(start, true);
+    let inside = egui::pos2(rv.center().x, bottom - 2.0);
+    d.move_to(start, inside);
+    let picked = |d: &Driver| sounds.iter().map(|id| d.selected(*id)).collect::<Vec<_>>();
+    assert!(d.selected(video));
+    let expected: Vec<bool> = (0..sounds.len()).map(|n| n <= last_seen).collect();
+    assert_eq!(picked(&d), expected, "the hidden sound between is taken, those below the box are not");
+    let past = egui::pos2(rv.center().x, bottom + 8.0);
+    d.move_to(inside, past);
+    assert_eq!(picked(&d), vec![true; sounds.len()], "past the edge: every sound");
+    d.button(past, false);
+    d.frames(3);
+    assert_eq!(picked(&d), vec![true; sounds.len()], "kept on release");
+
+    d.exec("edit.deselectAll", json!({}));
+    d.send(egui::Event::PointerMoved(start));
+    d.button(start, true);
+    d.move_to(start, past);
+    d.send(egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() });
+    d.button(past, false);
+    d.frames(3);
+    assert_eq!(picked(&d), vec![false; sounds.len()], "Escape puts back the empty selection");
+}

@@ -61,3 +61,13 @@
 - Conferido na versão release com uma cópia do projeto do usuário: exclusão de 8 clipes sem pergunta, mudando só a faixa do clipe, e desfazer.
 - O teste `the_panel_tracks_corrects_and_hides` falhou uma vez com o PC ocupado: parava de esperar depois de 12 s, com o rastreamento ainda andando. Agora espera o fim.
 - Testes: engine 1511, edit 105, render 369, interface `--lib` 372, aprovados. Interface `it`: 960 aprovados e as 5 falhas conhecidas de `transitions_ui`. Clippy, formatação, `xtask layers` e `xtask assets` sem erros. Não executado: `xtask wasm`.
+
+## 2026-12-28 — A linha do tempo encolhia ao andar por ela
+- O usuário relatou que, ao andar com o scroll do mouse, a linha do tempo diminui. Medido numa cópia do projeto dele (1 h 32 min): a roda em cima da régua dava zoom (12 → 7,2 pontos/s em 5 passos) em vez de andar; e a barra de baixo, quando está no tamanho mínimo, é desenhada com 40 pontos mas clicada como se tivesse 16, então pegar no meio dela dava zoom (12 → 2,9) e pegar na direita pulava uma página. Os dois vêm da biblioteca do original.
+- Agora a roda na régua anda como nas faixas, e a barra no tamanho mínimo só move a linha do tempo. Zoom continua em Alt+roda, nos atalhos e nas pontas da barra quando ela está maior. `app/timeline_travel.rs`.
+
+## 2026-12-28 — Seleção com retângulo e faixas fora da tela
+- O usuário relatou que o retângulo não marca as faixas que não aparecem, e a ação seguinte deixa essas faixas para trás. A biblioteca só considera as faixas visíveis.
+- Agora entram também as faixas escondidas entre duas marcadas e as que ficam além da borda que o retângulo ultrapassa. Faixa bloqueada escondida fica de fora. `panels/timeline/sweep.rs`.
+- Conferido na versão release com uma cópia do projeto do usuário: roda na régua e barra de baixo só andam (zoom igual antes e depois); retângulo de V1 até A3 com A1 fora da tela marca os quatro, a exclusão tira os quatro e desfazer devolve tudo.
+- Testes das duas correções de 28/12: interface `--lib` 372 aprovados; `it` 963 aprovados e as 5 falhas conhecidas de `transitions_ui`. Clippy, formatação, `xtask layers` e `xtask assets` sem erros. O engine não mudou. Não executado: `xtask wasm`.

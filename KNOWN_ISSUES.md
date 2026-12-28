@@ -29,3 +29,5 @@
 - Vincular grava keyframes no lugar dos que a propriedade já tinha, e só no trecho rastreado que está na linha do tempo. Esticar o clipe depois exige vincular (ou esconder) de novo.
 - Só clipes com arquivo de vídeo são rastreados; imagens (não se movem), sequências aninhadas, textos e quadros congelados não.
 - Discord: a atividade ainda não foi vista funcionando no perfil; falta o Application ID do usuário.
+- As barras de zoom dos monitores e de Controles de efeito têm o mesmo defeito de clique da biblioteca quando ficam no tamanho mínimo; só a da linha do tempo foi corrigida.
+- Seleção com retângulo segurando Ctrl (inverter): só vale para as faixas visíveis. Legendas em faixas fora da tela também não entram.

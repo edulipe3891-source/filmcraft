@@ -182,3 +182,58 @@ fn shift_wheel_is_scoped_to_the_native_timeline_window() {
     assert_eq!(d.app().ui.timeline.video_track_h, before + 12.);
     assert_eq!(d.view(), view);
 }
+
+/// Over the ruler the plain wheel moves in time as over the tracks; Alt+wheel still zooms, and so does the plain wheel
+/// when it is set to scroll the tracks.
+#[test]
+fn the_plain_wheel_over_the_ruler_moves_without_zooming() {
+    let mut d = Driver::demo();
+    let down = egui::vec2(0., -40.);
+    let mut moved = Vec::new();
+    for target in ["timeline.tracks", "timeline.ruler"] {
+        d.app().session.prefs.timeline.mouse_scrolling = "horizontal".into();
+        d.set_view(2., 160.);
+        wheel(&mut d, target, down, egui::Modifiers::NONE);
+        d.frames(20);
+        assert_eq!(d.view().1, 160., "{target}");
+        moved.push(d.view().0);
+    }
+    assert!(moved[0] > 2. && moved[0] == moved[1], "{moved:?}");
+    wheel(&mut d, "timeline.ruler", down, egui::Modifiers::ALT);
+    assert!(d.view().1 < 160., "Alt+wheel zooms");
+    d.app().session.prefs.timeline.mouse_scrolling = "vertical".into();
+    d.set_view(2., 160.);
+    wheel(&mut d, "timeline.ruler", down, egui::Modifiers::NONE);
+    assert!(d.view().1 < 160.);
+}
+
+/// Zoomed far in, the zoom bar's thumb is at its shortest: held anywhere it moves the view and never zooms or jumps.
+#[test]
+fn the_shortest_zoom_bar_thumb_moves_wherever_it_is_held() {
+    let mut d = Driver::demo();
+    let held = |d: &mut Driver, share: f32, by: f32| {
+        d.set_view(200., 400.);
+        d.frames(30);
+        let [x, y, w, h] = d.rect("timeline.zoomBar");
+        assert_eq!((w, h), (40., 16.), "the thumb as drawn");
+        let from = egui::pos2(x + w * share, y + h / 2.);
+        d.ok("ui.drag", json!({"from": {"x": from.x, "y": from.y}, "to": {"x": from.x + by, "y": from.y}, "steps": 8}));
+        d.frames(4);
+        d.view()
+    };
+    let there = held(&mut d, 0.5, 60.);
+    assert!(there.0 > 220., "{there:?}");
+    for share in [0.03, 0.2, 0.35, 0.65, 0.8, 0.97] {
+        let here = held(&mut d, share, 60.);
+        assert!((here.0 - there.0).abs() < 0.001 && here.1 == there.1, "held at {share}: {here:?}, not {there:?}");
+    }
+    assert!(held(&mut d, 0.9, -60.).0 < 180.);
+    // A longer thumb keeps its zoom handles.
+    d.set_view(0., 5.);
+    d.frames(30);
+    let [x, y, w, h] = d.rect("timeline.zoomBar");
+    assert!(w > 80., "{w}");
+    d.ok("ui.drag", json!({"from": {"x": x + w - 4., "y": y + h / 2.}, "to": {"x": x + w + 60., "y": y + h / 2.}, "steps": 8}));
+    d.frames(30);
+    assert!(d.view().1 < 5.);
+}
