@@ -76,3 +76,8 @@
 - O usuário explicou que o problema principal era este: apertar a rodinha para mover a linha do tempo, em cima da linha entre as faixas, mudava a altura da faixa. Repetido na cópia do projeto: altura 60 → 78 e a linha do tempo parada. Sobre a régua e os cabeçalhos ela não fazia nada. Vem da biblioteca do original.
 - Agora a rodinha apertada só move, de qualquer lugar da linha do tempo. `app/timeline_travel.rs`.
 - Conferido na versão release com a cópia do projeto do usuário: 13 lugares, sempre 90 pontos andados em 90 arrastados, sem mudar altura, zoom, divisão nem clipe. Interface `--lib` 372 aprovados; `it` 964 aprovados e as 5 falhas conhecidas de `transitions_ui`. Clippy, formatação, `xtask layers` e `xtask assets` sem erros. Não executado: `xtask wasm`.
+
+## 2026-12-28 — Instalador e programa sem DLL de fora
+- No notebook do usuário o programa não abria: faltava `VCRUNTIME140.dll` (Visual C++). As compilações entregues não usavam `+crt-static`, como o `package.ps1` original usa.
+- `packaging/windows/photomesa.ps1` compila com o runtime dentro e com `neural-voices` (que a versão oficial traz), recusa programa que ainda peça DLL do Visual C++ e gera `PhotoMesa-Instalador.exe` (`photomesa.iss`, Inno Setup 6.7.4) e `PhotoMesa.zip`. Usar sempre esse caminho para entregar.
+- Conferido: `dumpbin` só lista DLLs do Windows; instalar, abrir os dois projetos de exemplo, reinstalar por cima mantendo `data` e exemplos alterados, e desinstalar. Testes de narração com `neural-voices`: 20 aprovados. Código Rust sem mudanças. Não testado em um computador sem o Visual C++.

@@ -31,3 +31,4 @@
 - Discord: a atividade ainda não foi vista funcionando no perfil; falta o Application ID do usuário.
 - As barras de zoom dos monitores e de Controles de efeito têm o mesmo defeito de clique da biblioteca quando ficam no tamanho mínimo; só a da linha do tempo foi corrigida.
 - Seleção com retângulo segurando Ctrl (inverter): só vale para as faixas visíveis. Legendas em faixas fora da tela também não entram.
+- O instalador e o programa não têm assinatura digital: o SmartScreen do Windows avisa na primeira vez.
