@@ -81,3 +81,10 @@
 - No notebook do usuário o programa não abria: faltava `VCRUNTIME140.dll` (Visual C++). As compilações entregues não usavam `+crt-static`, como o `package.ps1` original usa.
 - `packaging/windows/photomesa.ps1` compila com o runtime dentro e com `neural-voices` (que a versão oficial traz), recusa programa que ainda peça DLL do Visual C++ e gera `PhotoMesa-Instalador.exe` (`photomesa.iss`, Inno Setup 6.7.4) e `PhotoMesa.zip`. Usar sempre esse caminho para entregar.
 - Conferido: `dumpbin` só lista DLLs do Windows; instalar, abrir os dois projetos de exemplo, reinstalar por cima mantendo `data` e exemplos alterados, e desinstalar. Testes de narração com `neural-voices`: 20 aprovados. Código Rust sem mudanças. Não testado em um computador sem o Visual C++.
+
+## 2026-12-30 — F volta a abrir o clipe na Origem; Gemini edita
+- O usuário relatou que F ia para tela cheia. A biblioteca da interface usa F e Shift+F para trocar de modo de tela e responde antes do app. Também segurava 0, Shift+0, Shift+= e Shift+-. Todas soltas em `framework.rs`; um teste compara as teclas da biblioteca com as do app.
+- F com um clipe selecionado debaixo do cursor abre esse clipe, mesmo com outro por cima.
+- A pedido do usuário, o Gemini pode editar, com o botão "Deixar o Gemini editar" (desligado de fábrica) e "Desfazer o que o Gemini fez". Ver `ARCHITECTURE_CUSTOM.md`.
+- Conferido na versão release: F numa cópia do projeto do usuário abre a Origem no mesmo quadro, sem mudar a janela. Gemini real, em cópias: título, corte e exclusão, animação de escala com curva suave, efeito, transição e volume; desfazer devolveu tudo; pedido de salvar arquivo e abrir outro programa não foi executado.
+- Testes: engine 1516, interface `--lib` 372, aprovados. Interface `it`: as 5 falhas conhecidas de `transitions_ui`; o resto aprovado. Clippy, formatação, `xtask layers` e `xtask assets` sem erros. Não executado: `xtask wasm`.

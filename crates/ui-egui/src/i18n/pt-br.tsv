@@ -3781,6 +3781,21 @@
 	Send	Enviar
 	New Conversation	Nova conversa
 	Think longer	Pensar mais
+	Select Clips	Selecionar clipes
+	Delete Keyframe	Excluir quadro-chave
+	Set Effect Parameter	Ajustar parâmetro de efeito
+	List Motion Curves	Ver curvas de movimento
+	Apply Motion Curve	Aplicar curva de movimento
+	Change Volume	Mudar volume
+	Apply Effect	Aplicar efeito
+	Razor	Cortar
+	Move Clips	Mover clipes
+	Let Gemini edit	Deixar o Gemini editar
+	Undo what Gemini did	Desfazer o que o Gemini fez
+	Gemini did: {actions}	O Gemini fez: {actions}
+	Gemini wanted to edit, but it is not allowed to. Turn on Let Gemini edit.	O Gemini quis editar, mas não tem permissão. Ligue Deixar o Gemini editar.
+	Gemini stopped: too many steps for one request. Ask it to go on if something is missing.	O Gemini parou: foram passos demais para um pedido só. Peça para continuar se faltar algo.
+	Gemini may edit: ask and it does it in the timeline. It can't open, save or export files, or reach anything else on your computer. Ctrl+Z undoes.	O Gemini pode editar: peça e ele faz na linha do tempo. Ele não abre, salva nem exporta arquivos e não alcança mais nada no seu computador. Ctrl+Z desfaz.
 	What is sent	O que é enviado
 	Applies to every animation of “{clip}” ({n} keyframes)	Vale para todas as animações de “{clip}” ({n} keyframes)
 	Applies to every animation of {clips} clips ({n} keyframes)	Vale para todas as animações de {clips} clipes ({n} keyframes)

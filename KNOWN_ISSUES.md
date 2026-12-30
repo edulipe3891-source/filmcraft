@@ -15,7 +15,7 @@
 - O PhotoMesa não se atualiza sozinho: o atualizador original instalaria o FilmCraft oficial por cima.
 - Só os textos em português do próprio programa dizem PhotoMesa; links, formato de projeto e outros idiomas continuam FilmCraft.
 - O executável ainda se chama `filmcraft.exe` por dentro; a cópia entregue é renomeada.
-- Assistente IA: não vê a imagem nem ouve o som; responde só com base na estrutura da edição. O resumo é enviado em cada pergunta.
+- Assistente IA: não vê a imagem nem ouve o som; responde e edita só com base na estrutura da edição. Não sabe, por exemplo, onde uma cena muda ou onde há silêncio. O resumo é enviado em cada pergunta.
 - Assistente IA: busca na web e criação de subagentes não são cobertas pelas regras de negação do `agy`; quem as interrompe é a terceira trava, no primeiro passo. O `agy` pode já ter iniciado esse passo quando é encerrado.
 - Painel solto em janela própria: a correção do Espaço vale só para a janela principal.
 - Excluir e fechar lacuna em um espaço vazio selecionado continua recusando quando outra faixa tem clipe no caminho.
@@ -32,3 +32,4 @@
 - As barras de zoom dos monitores e de Controles de efeito têm o mesmo defeito de clique da biblioteca quando ficam no tamanho mínimo; só a da linha do tempo foi corrigida.
 - Seleção com retângulo segurando Ctrl (inverter): só vale para as faixas visíveis. Legendas em faixas fora da tela também não entram.
 - O instalador e o programa não têm assinatura digital: o SmartScreen do Windows avisa na primeira vez.
+- Shift+= (expandir faixas) só funciona com outro painel em foco; na linha do tempo, a biblioteca lê "+" como zoom.

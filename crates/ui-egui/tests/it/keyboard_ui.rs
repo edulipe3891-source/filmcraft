@@ -835,3 +835,74 @@ fn select_find_box_focuses_the_effects_search() {
     let focus = d.ok("ui.inspect", json!({}))["keyboardFocus"]["elementIds"].clone();
     assert!(focus.as_array().is_some_and(|ids| ids.iter().any(|id| id == "effects.search")), "the search field has the keyboard: {focus}");
 }
+
+/// PhotoMesa: the framework's own "Cycle Screen Mode" sat on F and put the window in full screen.
+#[test]
+fn f_opens_the_clip_under_the_playhead_in_source_and_prefers_the_selected_one() {
+    let mut d = Driver::new();
+    d.ok("engine.execute", json!({"command": "graphics.newText", "params": {"text": "over it", "newClip": true, "time": 0}}));
+    d.ok("engine.execute", json!({"command": "edit.deselectAll", "params": {}}));
+    d.ok("engine.execute", json!({"command": "playhead.set", "params": {"seconds": 1}}));
+    let under = {
+        let clip = &d.app().session.active_sequence().unwrap().video_tracks[0].items[0];
+        (clip.id, clip.item)
+    };
+    d.ok("engine.execute", json!({"command": "timeline.select", "params": {"clips": [under.0.0]}}));
+    d.focus("Timeline");
+    d.key("F");
+    let state = &d.app().session.state;
+    assert_eq!(state.source_item, Some(under.1));
+    assert!(state.source_playhead.0 > 0, "at the same frame");
+}
+
+/// Every window-wide key the framework brings along must leave the app's own shortcuts alone.
+#[test]
+fn no_command_of_the_framework_takes_a_key_of_the_app() {
+    use craft::ui::runtime::commands::sets;
+    let d = Driver::new();
+    let shortcuts = &d.app().session.shortcuts;
+    let engine = filmcraft_engine::command_specs().iter().map(|c| (c.id, c.shortcut));
+    let ui = filmcraft_ui_egui::menus::UI_COMMANDS.iter().chain(filmcraft_ui_egui::panels::keyboard::COMMANDS).map(|c| (c.id, c.shortcut));
+    let ours: std::collections::BTreeMap<String, String> =
+        engine.chain(ui).filter_map(|(id, k)| k.map(|k| (k.replace("Cmd", "Ctrl"), id.to_owned()))).collect();
+    let overrides = shortcuts.overrides_for_current();
+    // `app::keys` and the menus hand these on to the app's own commands.
+    let handed_on = |id: &str| {
+        matches!(id, "edit.select_all" | "edit.delete" | "window.quit") || (id.starts_with("toolOpacity.opacity_") && id != "toolOpacity.opacity_zero")
+    };
+    let mut taken = Vec::new();
+    for def in sets().iter().flat_map(|s| (s.defs)().unwrap()) {
+        let id = def.command.id.to_string();
+        let scope = format!("{:?}", def.scope).to_lowercase();
+        if !(scope.contains("window") || scope.contains("global") || scope.contains("app")) || format!("{:?}", def.modal) == "InDialogs" {
+            continue;
+        }
+        for b in &def.defaults {
+            let key = b.to_string().replace("Cmd", "Ctrl");
+            if let Some(own) = ours.get(&key).filter(|own| **own != id)
+                && !handed_on(&id)
+                && overrides.get(&id).is_none()
+            {
+                taken.push(format!("{key}: {id} ({scope}) over {own}"));
+            }
+        }
+    }
+    println!("{taken:#?}");
+    assert!(taken.is_empty(), "{taken:#?}");
+}
+
+#[test]
+fn the_other_keys_the_framework_held_reach_the_app() {
+    let mut d = Driver::new();
+    d.focus("Timeline");
+    let heights = |d: &Driver| d.app().ui.timeline.video_track_h;
+    d.key("Shift+-");
+    let small = heights(&d);
+    // what a keyboard types for Shift+=
+    d.focus("Program");
+    d.key("Shift++");
+    assert_ne!(small, heights(&d), "Shift+= expands what Shift+- minimized");
+    let before = d.app().ui.program.multicam;
+    d.key("Shift+0");
+    assert_ne!(before, d.app().ui.program.multicam);
+}

@@ -3181,7 +3181,9 @@ fn build() -> Vec<CommandSpec> {
         cmd!("sequence.matchFrame", "Match Frame", ["Sequence"], Some("F"), "{}", has_seq, |s, _| {
             let t = s.playhead();
             let seq = s.active_sequence().ok_or(EngineError::NoSequence)?;
-            let hit = seq.video_tracks.iter().rev().chain(seq.audio_tracks.iter()).find_map(|tr| tr.item_at(t).map(|i| (i.item, i.source_time_at(t))));
+            let under = || seq.video_tracks.iter().rev().chain(seq.audio_tracks.iter()).filter_map(|tr| tr.item_at(t));
+            // PhotoMesa: a selected clip comes before whatever lies over it, as in Premiere
+            let hit = under().find(|i| s.state.selection.contains(&i.id)).or_else(|| under().next()).map(|i| (i.item, i.source_time_at(t)));
             let (item, st) = hit.ok_or_else(|| EngineError::Other("no clip at the playhead".into()))?;
             s.state.source_item = Some(item);
             s.state.source_playhead = st;

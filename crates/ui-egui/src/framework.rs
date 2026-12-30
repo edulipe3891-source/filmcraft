@@ -30,6 +30,13 @@ use egui::{Context, Id, Key, Modifiers, Ui};
 
 use crate::{FilmcraftApp, appearance, links, menus};
 
+/// PhotoMesa: image-editor commands of the framework that FilmCraft has no use for, on keys of the app's own table. The
+/// framework answers first, so F went to full screen instead of Match Frame, and Shift+F (find box), 0 and Shift+0
+/// (multi-camera), Shift+= and Shift+- (track heights) did nothing. `app::keys` turns the digits 1 to 9 into cameras.
+/// With the Timeline focused, Shift+= is still its own `+` (zoom in).
+const TAKEN: [&str; 6] =
+    ["screenMode.cycle", "screenMode.cycle_back", "toolOpacity.opacity_zero", "toolOpacity.second_zero", "blendMode.next", "blendMode.previous"];
+
 /// F6 and Shift+F6 stay keys of the app's own shortcut table (the keyboard editor offers them), so the runtime's
 /// pane moves are unbound. The app registers them with its shortcuts, which fold them into the overrides they hand
 /// the runtime.
@@ -37,6 +44,9 @@ pub(crate) fn fixed_overrides() -> Overrides {
     let mut overrides = Overrides::new();
     overrides.insert(NavCommand::NextPane.id(), Vec::new());
     overrides.insert(NavCommand::PreviousPane.id(), Vec::new());
+    for id in TAKEN {
+        overrides.insert(id, Vec::new());
+    }
     overrides
 }
 

@@ -113,3 +113,67 @@ fn stop_and_switching_off_end_the_answer() {
     assert!(p.stops.lock().unwrap().as_ref().unwrap().load(Ordering::SeqCst), "off ends the one on its way");
     assert!(!d.app().session.assistant.enabled && d.element("assistant.send").is_none());
 }
+
+fn block(actions: serde_json::Value) -> String {
+    format!("Vou fazer.\n```photomesa\n{actions}\n```")
+}
+
+#[test]
+fn it_edits_only_when_let_reports_back_and_its_work_can_be_taken_back() {
+    let (mut d, p) = Driver::with_panel();
+    d.turn_on();
+    let project = d.app().session.project.clone();
+    let cut = block(json!([{"id": "markers.add", "params": {"time": "1s", "name": "a"}}, {"id": "markers.add", "params": {"time": "2s", "name": "b"}}]));
+    d.ask("Mark it");
+    p.say(Event::Done { text: cut.clone(), conversation: Some("c1".into()) });
+    d.frames(3);
+    assert!(std::sync::Arc::ptr_eq(&d.app().session.project, &project), "not allowed, nothing runs");
+    assert_eq!((p.asked.lock().unwrap().len(), d.app().assistant.busy()), (1, false));
+
+    d.click("assistant.edits");
+    d.frames(2);
+    assert!(d.app().session.assistant.edits);
+    d.ask("Now do it");
+    let asked = p.asked.lock().unwrap()[1].text.clone();
+    assert!(asked.contains("replace all earlier ones") && asked.contains("timeline.razor"), "the new rules go with the next question");
+    p.say(Event::Done { text: cut, conversation: Some("c1".into()) });
+    d.frames(3);
+    assert_eq!(d.app().session.active_sequence().unwrap().markers.iter().filter(|m| m.name == "a" || m.name == "b").count(), 2);
+    let back = p.asked.lock().unwrap()[2].clone();
+    assert!(back.text.contains("action_results") && back.conversation.as_deref() == Some("c1"));
+    let messages = d.app().session.assistant.messages.clone();
+    assert!(messages.iter().all(|m| !m.text.contains("photomesa")), "the block is not shown: {messages:?}");
+    assert!(messages.iter().any(|m| m.who == Who::Note && m.text.contains("×2")), "{messages:?}");
+
+    // a file is refused, and the model is told
+    p.say(Event::Done { text: block(json!([{"id": "file.open", "params": {"path": "C:\\x.fcproj"}}])), conversation: None });
+    d.frames(3);
+    assert!(p.asked.lock().unwrap()[3].text.contains("not one of your actions"));
+    p.say(Event::Done { text: "Pronto.".into(), conversation: None });
+    d.frames(3);
+    assert!(!d.app().assistant.busy());
+    d.click("assistant.takeBack");
+    d.frames(3);
+    assert_eq!(d.app().session.project.items, project.items);
+    assert!(d.element("assistant.takeBack").is_none());
+}
+
+#[test]
+fn it_shows_panels_and_a_model_that_never_ends_is_stopped() {
+    let (mut d, p) = Driver::with_panel();
+    d.turn_on();
+    d.click("assistant.edits");
+    d.frames(2);
+    d.ask("Open the effects");
+    let again = block(json!([{"id": "panel.show", "params": {"panel": "Effects"}}, {"id": "tool.razor"}, {"id": "tool.selection"}]));
+    for _ in 0..40 {
+        if !d.app().assistant.busy() {
+            break;
+        }
+        p.say(Event::Done { text: again.clone(), conversation: None });
+        d.frames(3);
+    }
+    assert!(!d.app().assistant.busy(), "it stops by itself");
+    assert!(p.asked.lock().unwrap()[1].text.contains("\"ok\":true"), "{}", p.asked.lock().unwrap()[1].text);
+    assert_eq!(p.asked.lock().unwrap().len(), 16);
+}

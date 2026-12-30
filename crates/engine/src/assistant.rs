@@ -3,10 +3,11 @@
 //! | Id | What |
 //! |---|---|
 //! | `assistant.context` | the summary of the edit a question carries, exactly as it is sent |
-//! | `assistant.set` | turns the assistant on or off, and picks quick or thorough answers |
+//! | `assistant.set` | turns the assistant on or off, lets it edit or not, and picks quick or thorough answers |
 //! | `assistant.clear` | forgets the conversation |
 //!
-//! The assistant is off until the user turns it on. The summary holds what the user allowed: the
+//! The assistant is off until the user turns it on, and only talks until the user lets it edit; what
+//! it may do then is in [`crate::assistant_actions`]. The summary holds what the user allowed: the
 //! structure of the edit, its titles and captions, file names without their folders, and the
 //! sequence's settings. No picture, sound or path is ever in it.
 //!
@@ -52,9 +53,13 @@ pub struct AssistantState {
     dir: Option<PathBuf>,
     pub enabled: bool,
     pub thorough: bool,
+    /// It may edit the project, through `assistant_actions` only.
+    pub edits: bool,
     pub messages: Vec<Message>,
     /// The provider's id of the conversation these messages are.
     pub conversation: Option<String>,
+    /// Which instructions that conversation started with; others are sent again.
+    pub briefed: Option<String>,
 }
 
 impl AssistantState {
@@ -82,7 +87,7 @@ impl AssistantState {
 }
 
 /// `s` without any folder: a clip can be named after the path it came from.
-fn file_name(s: &str) -> String {
+pub(crate) fn file_name(s: &str) -> String {
     let last = s.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().unwrap_or_default();
     // "and/or" is a title, not a path
     let path = s.contains(":\\") || s.contains(":/") || s.starts_with(['/', '\\', '~']) || s.matches(['/', '\\']).count() > 1;
@@ -97,7 +102,7 @@ fn short(s: &str) -> String {
     out
 }
 
-fn secs(t: filmcraft_time::Tick) -> f64 {
+pub(crate) fn secs(t: filmcraft_time::Tick) -> f64 {
     (t.seconds() * 1000.0).round() / 1000.0
 }
 
@@ -143,34 +148,35 @@ fn kind_of(s: &Session, id: ItemId) -> &'static str {
     }
 }
 
+/// One clip as the assistant reads it.
+pub(crate) fn track_row(s: &Session, it: &TrackItem) -> Value {
+    let mut v = json!({
+        "id": it.id.0,
+        "name": file_name(&it.name),
+        "kind": kind_of(s, it.item),
+        "start": secs(it.start),
+        "seconds": secs(it.duration),
+    });
+    if s.state.selection.contains(&it.id) {
+        v["selected"] = json!(true);
+    }
+    if (it.speed - 1.0).abs() > 1e-9 {
+        v["speed"] = json!(it.speed);
+    }
+    if !it.enabled {
+        v["off"] = json!(true);
+    }
+    let effects: Vec<Value> = it.effects.iter().filter_map(|e| effect(e, it)).collect();
+    if !effects.is_empty() {
+        v["effects"] = json!(effects);
+    }
+    v
+}
+
 fn track(s: &Session, t: &Track, room: &mut usize) -> Value {
     let taken = t.items.len().min(*room);
     *room -= taken;
-    let clips: Vec<Value> = t.items[..taken]
-        .iter()
-        .map(|it| {
-            let mut v = json!({
-                "name": file_name(&it.name),
-                "kind": kind_of(s, it.item),
-                "start": secs(it.start),
-                "seconds": secs(it.duration),
-            });
-            if s.state.selection.contains(&it.id) {
-                v["selected"] = json!(true);
-            }
-            if (it.speed - 1.0).abs() > 1e-9 {
-                v["speed"] = json!(it.speed);
-            }
-            if !it.enabled {
-                v["off"] = json!(true);
-            }
-            let effects: Vec<Value> = it.effects.iter().filter_map(|e| effect(e, it)).collect();
-            if !effects.is_empty() {
-                v["effects"] = json!(effects);
-            }
-            v
-        })
-        .collect();
+    let clips: Vec<Value> = t.items[..taken].iter().map(|it| track_row(s, it)).collect();
     let mut v = json!({"track": file_name(&t.name), "clips": clips});
     if taken < t.items.len() {
         v["clipsNotListed"] = json!(t.items.len() - taken);
@@ -213,15 +219,17 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
     let mut next = s.assistant.clone();
     next.enabled = bool_p(p, "enabled").unwrap_or(next.enabled);
     next.thorough = bool_p(p, "thorough").unwrap_or(next.thorough);
+    next.edits = bool_p(p, "edits").unwrap_or(next.edits);
     next.save().map_err(|e| bad("assistant.set", e))?;
     s.assistant = next;
-    Ok(json!({"enabled": s.assistant.enabled, "thorough": s.assistant.thorough}))
+    Ok(json!({"enabled": s.assistant.enabled, "thorough": s.assistant.thorough, "edits": s.assistant.edits}))
 }
 
 fn clear(s: &mut Session, _: &Value) -> Result<Value> {
     let mut next = s.assistant.clone();
     next.messages.clear();
     next.conversation = None;
+    next.briefed = None;
     next.save().map_err(|e| bad("assistant.clear", e))?;
     s.assistant = next;
     Ok(json!({}))
@@ -231,7 +239,7 @@ pub fn commands() -> Vec<CommandSpec> {
     let c = |id, label, params, run| CommandSpec { id, label, menu: &[], shortcut: None, params, enabled: always, run, journal: false, named: NamedKeys::NONE };
     vec![
         c("assistant.context", "What the Assistant Sees", "{}", |s, _| Ok(context(s))),
-        c("assistant.set", "AI Assistant Settings", r#"{"enabled":bool?,"thorough":bool?}"#, set),
+        c("assistant.set", "AI Assistant Settings", r#"{"enabled":bool?,"thorough":bool?,"edits":bool?}"#, set),
         c("assistant.clear", "New Assistant Conversation", "{}", clear),
     ]
 }
