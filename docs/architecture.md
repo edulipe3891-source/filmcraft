@@ -94,6 +94,18 @@ egui UI and the web app, so everything up to the engine stays web-portable and t
 ([web.md](web.md)). `unsafe_code = "forbid"` applies workspace-wide, except in `platform`
 (`deny`, allowed only on its FFI modules; [ADR 0001](adr/0001-platform-ffi.md)).
 
+### Editor appearance
+
+PhotoMesa resolves the suite selection in `crates/ui-egui/src/appearance.rs`. Its built-in
+Darkest, Dark and Light variants share the editor palette in `appearance/palette.rs` and
+the dimensions in `sizes.json`. Library themes keep their own colours. Media swatches in
+`panels/labels.rs` are display colours. Project labels, custom colours and exported data
+stay in their original representation.
+
+New profiles start dark. An older profile that requested Dark but inherited System
+switches to Dark once. The app records the migration in its private `appearance.lastSuite`
+copy. Subsequent choices in Preferences, including System, take precedence.
+
 ## 2. Time base
 
 All time is `filmcraft_time::Tick(i64)` at `TICKS_PER_SECOND = 254_016_000_000`.

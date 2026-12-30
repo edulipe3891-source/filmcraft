@@ -306,7 +306,12 @@ fn thumbnails(
                 app.tl.thumbs.want(cx.painter.ctx(), key)
             };
             if let Some(texture) = texture {
-                cx.picture(texture, Rect::from_min_size(pos2(x, th.min.y), vec2(w, th.height())), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), 0.0);
+                cx.picture(
+                    texture,
+                    Rect::from_min_size(pos2(x, th.min.y), vec2(w, th.height())),
+                    Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                    cx.style_cx().tokens.space.gap.tight,
+                );
             }
         }
     });
@@ -321,6 +326,30 @@ fn fx_badge_ink(tokens: &craft::theme::Tokens, standard: bool, fill: craft::them
     use craft::theme::{Opacity, ensure_contrast, over, text_contrast_min};
     let ink = if standard { tokens.color.status.warn.solid } else { over(tokens.color.text.on_strong.faded(Opacity::SECONDARY), fill) };
     ensure_contrast(ink, fill, text_contrast_min(contrast))
+}
+
+/// The shared video lane paints its rectangular fill immediately before handing us the clip.
+/// Round only that fill, in place, so the lane's trim bounds, disabled colour and paint order
+/// stay intact. If the renderer changes its paint order, leave the original shapes alone.
+fn round_fill(cx: &ContentPainterCx<'_>, visible: Rect, radius: f32) {
+    if visible.width() < 2.0 * radius {
+        return;
+    }
+    let layer = cx.painter.layer_id();
+    cx.painter.ctx().graphics_mut(|layers| {
+        let shapes = layers.entry(layer);
+        if let Some(last) = shapes.next_idx().0.checked_sub(1) {
+            shapes.mutate_shape(egui::layers::ShapeIdx(last), |paint| {
+                if let Shape::Rect(face) = &mut paint.shape
+                    && face.rect == visible
+                    && face.fill != Color32::TRANSPARENT
+                    && face.stroke.is_empty()
+                {
+                    face.corner_radius = egui::CornerRadius::from(radius);
+                }
+            });
+        }
+    });
 }
 
 /// Paints what a clip carries over the fill and name its lane draws: `face` is the lane's split of the body, `visible`
@@ -346,6 +375,8 @@ pub(super) fn paint(app: &FilmcraftApp, cx: &ContentPainterCx<'_>, face: &ClipFa
     let body = face.name_band.union(face.picture);
     let w = body.width();
     let rate = seq.settings.frame_rate;
+    let radius = cx.style_cx().tokens.shape.radius.control.min(face.name_band.height() * 0.25);
+    round_fill(cx, visible, radius);
     cx.clipped(visible, |cx| {
         if tr.kind == TrackKind::Video && app.ui.timeline.show_thumbnails && w > 20.0 && it.enabled {
             thumbnails(app, cx, face, it, stored, rate, visible);
@@ -361,10 +392,7 @@ pub(super) fn paint(app: &FilmcraftApp, cx: &ContentPainterCx<'_>, face: &ClipFa
         let tokens = &sx.tokens;
         // fx badge at the end of the name band: the warning tone for standard effects, quieter for changed intrinsics
         if (it.has_standard_effects() || it.has_modified_intrinsics()) && w > 40.0 {
-            // The badge stands on the clip's label fill, as the lane paints it.
-            let palette = super::label_palette(app).0;
-            let fill = palette[usize::from(info.label.unwrap_or_default().0) % palette.len()];
-            let tone = fx_badge_ink(tokens, it.has_standard_effects(), fill.into(), sx.contrast());
+            let tone = fx_badge_ink(tokens, it.has_standard_effects(), face.fill.0.into(), sx.contrast());
             let room = Rect::from_min_max(face.name_band.min, pos2(face.name_band.max.x - tokens.space.pad.control, face.name_band.max.y));
             cx.with_draw(|draw| {
                 let _ = draw.text(room, &TextRun::new("fx").role(TypeRole::Caption).color(sx.color(tone)).align(HAlign::End));
@@ -548,18 +576,17 @@ mod tests {
     /// hue and the two badges stay apart (row 1847).
     #[test]
     fn fx_badges_hold_text_contrast_on_default_clip_fills_in_every_look() {
-        use craft::theme::{AppId, Appearance, Contrast, Mode, Size, TextSize, ThemeId, builtins, contrast_ratio, over, resolve, text_contrast_min};
+        use craft::theme::{AppId, Appearance, Contrast, Mode, Size, TextSize, ThemeId, contrast_ratio, over, resolve, text_contrast_min};
         use filmcraft_engine::settings::LabelPrefs;
         let app = AppId::parse(crate::appearance::APP_ID).expect("FilmCraft's app id has the id form");
-        let themes = builtins();
         let prefs = LabelPrefs::default();
         let d = &prefs.defaults;
-        let fills: Vec<_> = [d.movie, d.video, d.audio, d.still].iter().map(|l| crate::panels::labels::rgba(&prefs, *l, None).to_rgba()).collect();
+        let fills: Vec<_> = [d.movie, d.video, d.audio, d.still].iter().map(|l| crate::panels::labels::clip_swatch(&prefs, *l, None).to_rgba()).collect();
         for (theme, mode) in [("craft.studio", Mode::Dark), ("craft.pro", Mode::Dark), ("craft.pro", Mode::Light)] {
             let id = ThemeId::parse(theme).expect("a theme id");
-            let def = themes.iter().find(|def| def.id == id).unwrap_or_else(|| panic!("{theme} is a built-in theme"));
+            let def = crate::appearance::editor_theme(&id).expect("an editor theme");
             let appearance = Appearance { mode, contrast: Contrast::Standard, size: Size::Compact, text_size: TextSize::default(), reduced_motion: false };
-            let tokens = resolve(def, appearance, Some(&app)).tokens;
+            let tokens = resolve(&def, appearance, Some(&app)).tokens;
             for fill in &fills {
                 let effects = fx_badge_ink(&tokens, true, *fill, Contrast::Standard);
                 let intrinsics = fx_badge_ink(&tokens, false, *fill, Contrast::Standard);

@@ -92,7 +92,7 @@ impl BinModel<ProjectKey> for FilmBins<'_> {
                 item.name.clone_from(&source.name);
                 item.icon = Some(item_icon(&source.kind));
                 let labels = &self.app.session.prefs.labels;
-                item.label_color = Some(super::labels::rgba(labels, source.label, source.custom_label_color));
+                item.label_color = Some(super::labels::clip_swatch(labels, source.label, source.custom_label_color));
                 item.label_name = Some(super::labels::name(labels, source.label, source.custom_label_color));
                 let badge = media_badge(self.app, source);
                 if badge.offline {
@@ -183,7 +183,7 @@ impl BinModel<ProjectKey> for FilmBins<'_> {
     fn cell_swatch(&self, key: &ProjectKey, column: &ColumnKey) -> Option<Srgba> {
         let ProjectKey::Item(id) = key else { return None };
         let item = self.app.session.project.item(ItemId(*id))?;
-        (column.as_str() == Some("Label")).then(|| super::labels::rgba(&self.app.session.prefs.labels, item.label, item.custom_label_color))
+        (column.as_str() == Some("Label")).then(|| super::labels::clip_swatch(&self.app.session.prefs.labels, item.label, item.custom_label_color))
     }
 
     fn is_bin(&self, key: &ProjectKey) -> bool {
@@ -535,7 +535,7 @@ fn label_node(app: &FilmcraftApp, id: ItemId) -> Node {
                     CommandRef::with_params("projectPanel.forItems", json!({"items": [id.0], "command": "edit.label", "params": {"label": l.name()}})),
                     super::labels::menu_name(prefs, l),
                 )
-                .swatch(super::labels::rgba(prefs, l, None))
+                .swatch(super::labels::clip_swatch(prefs, l, None))
                 .key(format!("{prefix}.{}", l.name())),
             )
         })

@@ -415,8 +415,8 @@ fn preview_details(
         tlf!("Sequence, {w}x{h}, {fps} fps, {rate} Hz", w = q.settings.width, h = q.settings.height, fps = rate.label(), rate = q.settings.sample_rate);
     let range = format!("{} ({:.2} s)", crate::i18n::t(RANGES.iter().find(|(k, _)| *k == ex.range).map(|x| x.1).unwrap_or("")), (end - start).seconds());
     // A dark well with its title inside, as production's summary was (the field fill, no outline).
-    Stack::new().label(tl!("Summary")).surface(SurfaceKind::Well).pad(Pad::Regular).fill_width().automation_key("export.summary").show(ui, |ui, _| {
-        Text::new(tl!("Summary")).show(ui);
+    Stack::new().label(tl!("Summary")).surface(SurfaceKind::Sunken).pad(Pad::Roomy).fill_width().automation_key("export.summary").show(ui, |ui, _| {
+        Text::new(tl!("Summary")).role(craft::ui::style::TypeRole::Title).show(ui);
         const COLUMNS: &[ColumnWidth] = &[ColumnWidth::Content, ColumnWidth::fill(1.0)];
         // A label stands level with its value's first line, as production's summary did; its lines stood a control row
         // apart, the label an item's gap from its value.

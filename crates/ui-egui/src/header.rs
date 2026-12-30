@@ -6,9 +6,6 @@ use std::cell::RefCell;
 
 use craft::behavior::{DisplayOrder, IconId, ItemSource, SelectionChange};
 use craft::menu::MenuBarUi;
-use craft::theme::variant::Tone;
-use craft::theme::{CustomVariant, Emphasis, RadiusStep, Tokens, VariantLook};
-use craft::ui::buttons::button::ButtonStyleKey;
 use craft::ui::buttons::{Button, IconButton};
 use craft::ui::contract::{BodyCx, CollectionEvent, PopupKind, Props as _, Show as _, ShowCollection as _, ShowContainer as _, Sizing, clicked};
 use craft::ui::patterns::dock::{SwitcherActions, SwitcherKind, WorkspaceSwitcher};
@@ -58,13 +55,6 @@ fn mode_key(mode: Mode) -> &'static str {
         Mode::Edit => "edit",
         Mode::Export => "export",
     }
-}
-
-/// Production's Discord button: the solid accent face as a full pill, apart from the app's squarer buttons.
-const DISCORD_PILL: CustomVariant = CustomVariant::new::<ButtonStyleKey>("filmcraft.discord-pill", discord_pill);
-
-fn discord_pill(tokens: &Tokens) -> VariantLook {
-    VariantLook::of(Emphasis::Solid, Tone::Accent, tokens).radius(RadiusStep::Full)
 }
 
 /// Draws the header in the title slot: Home, the mode tabs and the menus at the start, the
@@ -155,7 +145,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
             // Community: a labelled Discord button, always one click away (Home's footer has it too).
             let discord = Button::new("Discord")
                 .icon(IconId::new("chat"))
-                .variant(Variant::Custom(DISCORD_PILL))
+                .variant(Variant::GHOST)
                 .tooltip(tl!("Join the ArtCraft Discord (discord.gg/artcraft)").to_string())
                 .automation_key("header.discord")
                 .show(ui);

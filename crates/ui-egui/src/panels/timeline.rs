@@ -198,11 +198,10 @@ pub(super) fn timeline_tool(tool: Tool) -> TimelineTool {
 
 /// The user's label colours in `Label::ALL` order, which tracks and clips tint with.
 fn label_palette(app: &FilmcraftApp) -> LabelPalette {
-    let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
     let prefs = &app.session.prefs.labels;
     LabelPalette::new(std::array::from_fn(|i| {
-        let c = labels::rgba(prefs, Label::ALL[i], None);
-        egui::Color32::from_rgb(byte(c.r), byte(c.g), byte(c.b))
+        let [r, g, b] = labels::clip_rgb(prefs, Label::ALL[i], None);
+        egui::Color32::from_rgb(r, g, b)
     }))
 }
 
@@ -255,6 +254,35 @@ fn render_bar(app: &mut FilmcraftApp, seq: ItemId) -> Vec<RenderSpan> {
         .collect()
 }
 
+/// The labelled switches keep the full-height hit areas the shared stack uses for sweeps.
+/// Only inset their solid faces. The shared compact layout also moves the menu and name column.
+fn compact_targets(ui: &egui::Ui, start: egui::layers::ShapeIdx, rows: &[craft::timeline::ui::TimelineRow]) {
+    let Some(first) = rows.first() else { return };
+    let env = craft::ui::runtime::env::Env::of(ui);
+    let tokens = &env.tokens;
+    let accent = &tokens.color.accent;
+    let fills = [accent.strong, accent.strong_hover, accent.strong_pressed];
+    let height = tokens.size.control.sm;
+    let inset = tokens.space.gap.tight;
+    // One pass over this panel's new shapes. No copies, extra draws or changes to the controls.
+    ui.ctx().graphics_mut(|layers| {
+        let shapes = layers.entry(ui.layer_id());
+        for at in start.0..shapes.next_idx().0 {
+            shapes.mutate_shape(egui::layers::ShapeIdx(at), |paint| {
+                let egui::Shape::Rect(face) = &mut paint.shape else { return };
+                let tile = face.rect;
+                if tile.right() > first.lane_left || tile.height() <= height || !fills.contains(&face.fill.into()) {
+                    return;
+                }
+                if rows.iter().any(|row| (tile.top() - row.rect.top() - inset).abs() < 1.0 && (tile.bottom() - row.rect.bottom() + inset).abs() < 1.0) {
+                    face.rect = Rect::from_center_size(tile.center(), egui::vec2(tile.width(), height));
+                    face.corner_radius = egui::CornerRadius::from(tokens.shape.radius.button);
+                }
+            });
+        }
+    });
+}
+
 /// Draw the Timeline over `rect` and apply what the user did. With no (or a damaged) active
 /// sequence it shows the empty state.
 pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
@@ -276,6 +304,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
     let palette = label_palette(app);
     let render_bar = render_bar(app, seq_id);
     let storage = model::Storage::new(app, seq);
+    let paint_start = ctx.graphics_mut(|layers| layers.entry(ui.layer_id()).next_idx());
     let (output, (view, v_scroll, a_scroll)) = {
         let shared: &FilmcraftApp = app;
         let mut model = model::SequenceModel::new(shared, seq, &storage);
@@ -336,6 +365,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
     let tv = &mut app.ui.timeline;
     (tv.time, tv.v_scroll, tv.a_scroll) = (view, v_scroll, a_scroll);
 
+    compact_targets(ui, paint_start, &output.rows);
     let response = output.response;
     if output.axis.is_some() {
         let tv = &mut app.ui.timeline;

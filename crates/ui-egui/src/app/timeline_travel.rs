@@ -1,10 +1,9 @@
 //! Moving along the Timeline never changes its zoom by accident.
 //!
-//! The framework zooms by a plain wheel over the ruler, and it draws the zoom bar's shortest thumb longer than the one
-//! it presses: on a long sequence most of the drawn thumb is a zoom handle or the track beside it, so a drag meant to
-//! move the view zooms far out or jumps. Here the wheel over the ruler moves in time as it does over the tracks (when
-//! the wheel scrolls time), and a thumb drawn at its shortest moves the view wherever it is held. Zooming stays on
-//! Alt+wheel, the keys and the handles of a longer thumb.
+//! The framework zooms by a plain wheel over the ruler, and on a long sequence most of the zoom bar's short thumb is a
+//! zoom handle, so a drag meant to move the view zooms far out. Here the wheel over the ruler moves in time as it does
+//! over the tracks (when the wheel scrolls time), and a short thumb moves the view wherever it is held, or from just
+//! beside it. Zooming stays on Alt+wheel, the keys and the handles of a longer thumb.
 //!
 //! A drag with the wheel button moves the Timeline from anywhere on it: the framework gave it to the line between two
 //! tracks, whose height it changed, and to nothing over the ruler and the track headers.
@@ -17,10 +16,11 @@ use filmcraft_time::Tick;
 
 use crate::state::TimelineView;
 
-/// The zoom bar's height at the Timeline's bottom edge, and the shortest thumb the framework draws and presses.
+/// The zoom bar's height at the Timeline's bottom edge, the shortest thumb the framework draws, and the length to hold a
+/// shorter thumb by: below it, there is no room for zoom handles.
 const BAR: f32 = 16.0;
-const DRAWN: f32 = 40.0;
-const PRESSED: f32 = 16.0;
+const SHORTEST: f32 = 16.0;
+const HELD: f32 = 40.0;
 
 /// What the last drawn Timeline showed.
 #[derive(Clone, Copy)]
@@ -29,7 +29,7 @@ struct Shown {
     layer: LayerId,
     /// The ruler, when the plain wheel scrolls time.
     ruler: Option<Rect>,
-    /// The thumb as drawn at its shortest, and the x that moves it.
+    /// Where a short thumb is held, and the x that moves it.
     thumb: Option<(Rect, f32)>,
     /// The times, from the ruler to the zoom bar; the tracks with their headers; and where the sounds start.
     times: Rect,
@@ -87,7 +87,7 @@ pub(crate) fn shown(ui: &egui::Ui, area: Rect, (left, top, sounds): (f32, f32, f
         viewport: ctx.viewport_id(),
         layer: ui.layer_id(),
         ruler: wheel_moves.then(|| times.with_max_y(top)),
-        thumb: shortest_thumb(times.with_min_y(area.bottom() - BAR), axis),
+        thumb: short_thumb(times.with_min_y(area.bottom() - BAR), axis),
         times,
         tracks: area.with_min_y(top),
         sounds,
@@ -100,23 +100,22 @@ pub(crate) fn shown(ui: &egui::Ui, area: Rect, (left, top, sounds): (f32, f32, f
     }
 }
 
-/// The thumb in `track`, if it is drawn at its shortest, and the middle of the one the framework presses.
-fn shortest_thumb(track: Rect, axis: &TimeAxis) -> Option<(Rect, f32)> {
+/// Where the thumb in `track` is held, if it is a short one, and its middle.
+fn short_thumb(track: Rect, axis: &TimeAxis) -> Option<(Rect, f32)> {
     let pps = axis.view.points_per_second;
-    if !(pps > 0.0 && pps.is_finite() && track.width() > DRAWN) {
+    if !(pps > 0.0 && pps.is_finite() && track.width() > HELD) {
         return None;
     }
     let start = axis.view.start.seconds();
     let end = start + f64::from(track.width()) / pps;
     let content = (axis.end.max(Tick::ZERO) + VIEW_EXTENT_PAST_END).seconds().max(end);
-    if f64::from(track.width()) * (end - start) / content >= f64::from(DRAWN) {
+    if f64::from(track.width()) * (end - start) / content >= f64::from(HELD) {
         return None;
     }
     let span = ScrollSpan::new(0.0..content, start..end);
-    let at = |shortest| craft::behavior::scroll::thumb(&span, track.width(), shortest);
-    let ((drawn, length), (pressed, pressed_length)) = (at(DRAWN), at(PRESSED));
-    let rect = Rect::from_min_size(track.min + egui::vec2(drawn, 0.0), egui::vec2(length, track.height()));
-    Some((rect, track.left() + pressed + pressed_length / 2.0))
+    let (at, length) = craft::behavior::scroll::thumb(&span, track.width(), SHORTEST);
+    let middle = track.left() + at + length / 2.0;
+    Some((Rect::from_center_size(Pos2::new(middle, track.center().y), egui::vec2(HELD, track.height())), middle))
 }
 
 impl Plugin for Travel {
@@ -147,7 +146,8 @@ impl Plugin for Travel {
                     self.pointer = Some(*pos);
                     let x = self.steered(*pos, &shown, clear);
                     if *button == PointerButton::Primary {
-                        self.held = (*pressed && x != pos.x).then_some(x - pos.x);
+                        let on_thumb = shown.thumb.is_some_and(|(thumb, _)| thumb.contains(*pos)) && clear(*pos);
+                        self.held = (*pressed && on_thumb).then_some(x - pos.x);
                     }
                     pos.x = x;
                 }
@@ -195,7 +195,7 @@ impl Travel {
         }
     }
 
-    /// The x the framework gets for a pointer at `at`: over the shortest thumb, the middle of the one it presses; while
+    /// The x the framework gets for a pointer at `at`: over a short thumb, its middle; while
     /// it is held, as far from there as the pointer moved.
     fn steered(&self, at: Pos2, shown: &Shown, clear: impl Fn(Pos2) -> bool) -> f32 {
         match (self.held, shown.thumb) {

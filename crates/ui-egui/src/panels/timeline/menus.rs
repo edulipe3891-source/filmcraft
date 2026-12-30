@@ -333,7 +333,7 @@ fn label_node(app: &FilmcraftApp, label: &str, enabled: bool) -> Node {
         .map(|l| {
             Node::from(
                 Item::new(CommandRef::with_params("edit.label", json!({"label": l.name()})), crate::panels::labels::menu_name(prefs, l))
-                    .swatch(crate::panels::labels::rgba(prefs, l, None))
+                    .swatch(crate::panels::labels::clip_swatch(prefs, l, None))
                     .key(format!("timeline.clipMenu.label.{}", l.name())),
             )
         })

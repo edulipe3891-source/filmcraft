@@ -138,8 +138,12 @@ fn opts(labels: &[&str]) -> Vec<(String, bool)> {
 
 fn section(ui: &mut egui::Ui, open: &mut Vec<String>, key: &str, title: &str, mut body: impl FnMut(&mut egui::Ui)) {
     let mut expanded = open.iter().any(|entry| entry == key);
-    // The page's sections are headings of one settings page, with no rule between them, as production's.
-    Section::new(title.to_string()).quiet_header().open(Bind::bound(&mut expanded)).automation_key(format!("export.section.{key}")).show(ui, |ui, _| body(ui));
+    Section::new(title.to_string())
+        .strength(craft::ui::sections::HeaderStrength::Band)
+        .header_gap(craft::ui::contract::Gap::Item)
+        .open(Bind::bound(&mut expanded))
+        .automation_key(format!("export.section.{key}"))
+        .show(ui, |ui, _| body(ui));
     if expanded {
         if !open.iter().any(|entry| entry == key) {
             open.push(key.to_owned());
@@ -238,10 +242,10 @@ pub(super) fn settings_column(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     // One label column down the page, through every section, as production's settings grid had. Its check boxes and
     // uncaptioned rows (More presets…, Render at Maximum Depth, Export Audio) stand in the control column, under the
     // controls, as production's did, apart from the app's dialogs, whose rows start under their captions.
-    // Production wrote the captions bare ("Format"), centred in their column.
+    // Align the captions to one reading edge from File Name through Metadata.
     let column = |overrides: &mut craft::ui::runtime::env::Overrides| {
         overrides.values.set(UncaptionedRows::ControlColumn);
-        overrides.values.set(craft::ui::contract::CaptionAlign::Centre);
+        overrides.values.set(craft::ui::contract::CaptionAlign::Start);
         overrides.values.set(craft::ui::contract::CaptionColon::Bare);
         // Production's caption column stood about 140 points wide, its values well clear of the longest caption.
         overrides.values.set(craft::ui::contract::FormLabelColumn::at_least(EXPORT_CAPTIONS));

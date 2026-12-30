@@ -88,3 +88,9 @@
 - A pedido do usuário, o Gemini pode editar, com o botão "Deixar o Gemini editar" (desligado de fábrica) e "Desfazer o que o Gemini fez". Ver `ARCHITECTURE_CUSTOM.md`.
 - Conferido na versão release: F numa cópia do projeto do usuário abre a Origem no mesmo quadro, sem mudar a janela. Gemini real, em cópias: título, corte e exclusão, animação de escala com curva suave, efeito, transição e volume; desfazer devolveu tudo; pedido de salvar arquivo e abrir outro programa não foi executado.
 - Testes: engine 1516, interface `--lib` 372, aprovados. Interface `it`: as 5 falhas conhecidas de `transitions_ui`; o resto aprovado. Clippy, formatação, `xtask layers` e `xtask assets` sem erros. Não executado: `xtask wasm`.
+
+## 2026-12-30 — Visual novo, feito com o Codex (ramo `custom/visual`)
+- A pedido do usuário, a interface foi redesenhada pelo Codex (`gpt-6.3-astra`, esforço máximo): paleta própria (`appearance/palette.rs`), escuro com um destaque verde-azulado, abas em pílula, barras finas, cores de clipe só na exibição, Exportar reorganizado. Nenhuma função mudou.
+- O programa abria claro mesmo com "escuro" nas preferências: a seleção salva seguia o Windows. Agora passa para escuro uma única vez; escolhas posteriores valem.
+- O Codex parou no limite de uso da conta. Revisado e terminado depois: a barra de zoom fina voltou a só mover quando curta, com área de pegar de 40 pontos, e pegar exatamente no centro não perde mais o começo do movimento (`app/timeline_travel.rs`).
+- Testes: interface `--lib` 375 aprovados; `it` com as 5 falhas conhecidas de `transitions_ui` e o resto aprovado; `plays_every_frame_in_order_from_the_start` falhou uma vez com o PC ocupado e passou 5 de 5 sozinho. Clippy, formatação, `xtask layers` e `xtask assets` sem erros. O engine não mudou. Não executado: `xtask wasm`.

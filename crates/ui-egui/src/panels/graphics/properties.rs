@@ -526,7 +526,7 @@ pub fn properties(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
     let sel = app.session.state.graphic_layers.first().copied().filter(|l| *l < idx.len());
     let group = sel.map_or_else(Vec::new, |l| property_targets(app, clip, &it, l));
     let mut actions: Vec<(String, Value)> = Vec::new();
-    let [r, g, b] = app.session.prefs.labels.rgb(it.label);
+    let [r, g, b] = crate::panels::labels::clip_rgb(&app.session.prefs.labels, it.label, it.custom_label_color);
     // An inspector leaves its inset to its host: the docked Properties pads it by the panel padding, as production
     // kept its header and rows in from the panel's edges.
     craft::ui::layout_components::Stack::new().pad(craft::ui::contract::Pad::Regular).sizing(craft::ui::contract::Sizing::Fill).show(&mut bui, |bui, _| {

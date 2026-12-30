@@ -211,11 +211,15 @@ fn the_plain_wheel_over_the_ruler_moves_without_zooming() {
 #[test]
 fn the_shortest_zoom_bar_thumb_moves_wherever_it_is_held() {
     let mut d = Driver::demo();
+    // Check the minimum against a still tighter zoom, independently of the size of the grips.
+    d.set_view(200., 800.);
+    d.frames(30);
+    let [_, _, min_width, height] = d.rect("timeline.zoomBar");
     let held = |d: &mut Driver, share: f32, by: f32| {
         d.set_view(200., 400.);
         d.frames(30);
         let [x, y, w, h] = d.rect("timeline.zoomBar");
-        assert_eq!((w, h), (40., 16.), "the thumb as drawn");
+        assert_eq!((w, h), (min_width, height), "the thumb is already at its minimum size");
         let from = egui::pos2(x + w * share, y + h / 2.);
         d.ok("ui.drag", json!({"from": {"x": from.x, "y": from.y}, "to": {"x": from.x + by, "y": from.y}, "steps": 8}));
         d.frames(4);
@@ -223,7 +227,8 @@ fn the_shortest_zoom_bar_thumb_moves_wherever_it_is_held() {
     };
     let there = held(&mut d, 0.5, 60.);
     assert!(there.0 > 220., "{there:?}");
-    for share in [0.03, 0.2, 0.35, 0.65, 0.8, 0.97] {
+    // the first and last are beside the thumb, which is small to hit
+    for share in [-0.6, 0.03, 0.2, 0.35, 0.65, 0.8, 0.97, 1.6] {
         let here = held(&mut d, share, 60.);
         assert!((here.0 - there.0).abs() < 0.001 && here.1 == there.1, "held at {share}: {here:?}, not {there:?}");
     }

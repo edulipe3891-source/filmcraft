@@ -263,7 +263,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     Grid::of_columns(columns).gap(Gap::Pane).fill().show(ui, |ui, _| {
         // The sidebar holds still, as production's: only the queue's list scrolls, and its Start Queue, Stop and Clear
         // Finished stand at the sidebar's foot.
-        Stack::new().label(tl!("Destinations")).surface(SurfaceKind::Panel).pad(Pad::Regular).fill().show(ui, |ui, _| queue_column(app, ui));
+        Stack::new().label(tl!("Destinations")).surface(SurfaceKind::Panel).pad(Pad::Roomy).gap(Gap::Item).fill().show(ui, |ui, _| queue_column(app, ui));
         // The settings and the preview stand off their panes' edges as production's did (14 px): the control pad
         // inside the panel's own.
         Panel::new(tl!("Media File")).enabled(!locked).show(ui, |ui, _| {

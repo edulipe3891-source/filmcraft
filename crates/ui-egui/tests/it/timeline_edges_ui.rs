@@ -76,3 +76,23 @@ fn the_zoom_bar_under_the_mix_row_stays_compact() {
     let chrome = bar.bottom() - pane_end;
     assert!(chrome < v1.height(), "the Mix row and the bar take {chrome} pt, less than a video track ({})", v1.height());
 }
+
+/// Taller tracks keep the large pointer targets for patching and targeting, while their
+/// coloured faces stay compact and centred on the track labels.
+#[test]
+fn target_badges_stay_compact_on_tall_tracks() {
+    let mut d = Driver::demo();
+    d.ok("engine.execute", json!({"command": "timeline.setTargeting", "params": {"track": "V1", "targeted": true, "sourcePatch": true}}));
+    d.frames(4);
+    for switch in ["sourcePatch", "target"] {
+        let hit = rect(&mut d, &format!("timeline.track.V1.{switch}"));
+        let faces = painted(
+            &d,
+            |s| matches!(s, Shape::Rect(r) if r.fill != egui::Color32::TRANSPARENT && r.rect.contains(hit.center()) && hit.expand(1.0).contains_rect(r.rect)),
+        );
+        assert!(
+            faces.iter().any(|face| face.height() < hit.height() && face.center().distance(hit.center()) < 1.0),
+            "{switch} needs a compact face inside its full hit area {hit:?}, got {faces:?}"
+        );
+    }
+}

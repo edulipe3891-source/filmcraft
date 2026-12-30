@@ -222,9 +222,7 @@ pub fn properties_panel(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: egui::R
     };
     let ph = app.session.playhead();
     let mt = effect_time_now(&it, ph);
-    let rgb = app.session.prefs.labels.rgb(it.label);
-    // The clip's label colour as a filled swatch before its name, as production paints it.
-    let icon = IconSpec::swatch(craft::theme::Srgba::rgb(f32::from(rgb[0]) / 255.0, f32::from(rgb[1]) / 255.0, f32::from(rgb[2]) / 255.0));
+    let icon = IconSpec::swatch(crate::panels::labels::clip_swatch(&app.session.prefs.labels, it.label, it.custom_label_color));
     // An inspector leaves its inset to its host: the docked Properties pads it by the panel padding, as production
     // kept its header and rows in from the panel's edges.
     Stack::new().pad(Pad::Regular).sizing(Sizing::Fill).show(&mut child, |ui, _| {

@@ -90,7 +90,7 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: egui::Rect) 
                                 let current = Label::from_name(&f.value).unwrap_or(Label::Violet);
                                 let entries: Vec<_> = Label::ALL
                                     .into_iter()
-                                    .map(|l| Entry::new(l, labels::name(prefs, l, None)).swatch(labels::rgba(prefs, l, None)).key(l.name()))
+                                    .map(|l| Entry::new(l, labels::name(prefs, l, None)).swatch(labels::clip_swatch(prefs, l, None)).key(l.name()))
                                     .collect();
                                 let out = Select::new(label.clone(), Bind::given(current), &entries).automation_key("metadata.label").show(ui);
                                 if let Some(&picked) = out.value()

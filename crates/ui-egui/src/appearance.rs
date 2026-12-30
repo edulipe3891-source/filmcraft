@@ -36,6 +36,9 @@ use serde::Deserialize as _;
 
 use crate::FilmcraftApp;
 
+mod palette;
+pub(crate) use palette::editor_theme;
+
 /// FilmCraft's id in a theme's per-app pins (`apps.filmcraft`).
 pub const APP_ID: &str = "filmcraft";
 
@@ -74,15 +77,13 @@ fn theme_id(id: &str) -> ThemeId {
 /// What FilmCraft shows for every field the suite has not chosen: FilmCraft Dark in dark mode,
 /// the light look in light mode, dark mode, the compact sizes and the creative component set (the
 /// defaults of the old `darkTheme`, `lightTheme` and `appearanceMode`).
-fn defaults() -> AppDefaults {
-    AppDefaults {
-        theme: ThemePair { light: theme_id(PRO), dark: theme_id(STUDIO) },
-        mode: ModeChoice::Dark,
-        size: Size::Compact,
-        sizes: (**SIZES).clone(),
-        set: ComponentSet::Creative,
-    }
-}
+static DEFAULTS: LazyLock<AppDefaults> = LazyLock::new(|| AppDefaults {
+    theme: ThemePair { light: theme_id(PRO), dark: theme_id(STUDIO) },
+    mode: ModeChoice::Dark,
+    size: Size::Compact,
+    sizes: (**SIZES).clone(),
+    set: ComponentSet::Creative,
+});
 
 /// The root environment for the suite store's accepted selection, the system's appearance and the
 /// saved highlight colour (`appearance.highlightColor`): the chosen fields over FilmCraft's
@@ -93,16 +94,18 @@ fn defaults() -> AppDefaults {
 /// number fields that write their step's decimals in full ("0.0", "1.00"), and marker flags whose
 /// names show in their tooltips, as production did.
 pub fn root_env(selection: &Accepted, system: &SystemState, highlight: &str) -> RootEnv {
-    let defaults = defaults();
-    let chosen = selection.suite.with_defaults(&defaults);
+    let chosen = selection.suite.with_defaults(&DEFAULTS);
     let mode = match chosen.mode {
         ModeChoice::Light => Mode::Light,
         ModeChoice::Dark => Mode::Dark,
         ModeChoice::System => system.appearance.mode.unwrap_or(Mode::Light),
     };
     let slot = chosen.theme.slot(mode);
-    let theme = if slot.is_app_default() { defaults.theme.slot(mode).clone() } else { slot.clone() };
+    let theme = if slot.is_app_default() { DEFAULTS.theme.slot(mode).clone() } else { slot.clone() };
     let mut env = RootEnv::new().mode(chosen.mode).contrast(chosen.contrast).density(chosen.size).theme(theme).set(chosen.set).accent(accent(highlight));
+    if let Some(def) = editor_theme(env.theme_id()) {
+        env = env.library_theme(def);
+    }
     env.motion = chosen.motion;
     env.text_size = chosen.text_size;
     env.sizes = Arc::clone(&SIZES);
@@ -145,10 +148,10 @@ pub fn root_env(selection: &Accepted, system: &SystemState, highlight: &str) -> 
     env.values.set(craft::ui::canvas::RulerNumbers::Upright);
     // Production's canvases showed no values beside the pointer while a shape was drawn or moved.
     env.values.set(craft::ui::canvas::ShowReadouts(false));
-    // The timeline's and the monitors' zoom bars had a round grip at each end of the thumb.
-    env.values.set(craft::ui::style::ZoomEnds::Grips);
-    // Production's scroll areas showed a solid bar, its thumb the bar's whole thickness on a tinted track, at rest too.
-    env.values.set(craft::ui::style::ScrollBarRest::Solid);
+    // Zoom still works at both ends. Keep the full hit area even when the thumb is a hairline at rest.
+    env.values.set(craft::ui::style::ZoomEnds::Plain);
+    env.values.set(craft::ui::style::ScrollBarRest::Thin);
+    env.values.set(craft::ui::style::ScrollBarSize::Slim);
     // Production's sliders showed the groove alone, with no fill up to the thumb.
     env.values.set(craft::ui::style::TrackFill::Plain);
     // Production's colour wells were desktop colour buttons, wider than high (Effect Controls, Label Colors).
@@ -169,8 +172,7 @@ pub fn root_env(selection: &Accepted, system: &SystemState, highlight: &str) -> 
     // the track headers letter Mute and Solo (M, S).
     env.values.set(SwitchTones::Status);
     env.values.set(SwitchFaces::Letters);
-    // Production's targeting switch shows the track's label (V1, A1), filled while targeted, with the track's name
-    // muted under the header's switches.
+    // Keep the labelled targets and the full track-header menu and drag areas.
     env.values.set(HeaderLayout::LabelTarget);
     // Production's path names its current place in the plain text of its ancestors.
     env.values.set(BreadcrumbLook::Plain);
@@ -190,12 +192,9 @@ pub fn root_env(selection: &Accepted, system: &SystemState, highlight: &str) -> 
     env.values.set(craft::ui::table::LabelChips::Strip);
     // Production's inspectors with nothing selected show only their quiet message in the middle, with no header.
     env.values.set(InspectorEmptyLook::Caption);
-    // An icon toggle or a segment that is on shows the pressed fill with its glyph in the text colour, as most of
-    // FilmCraft's toggles and switchers did.
-    env.values.set(ActiveLook::Pressed);
-    // A toggle with a text label that is on (a pinned edge, Comparison View) is a solid accent tile with its label in
-    // the ink that reads on it, and its label alone while off, as production's labelled toggles were.
-    env.values.set(TextToggleLook::new(ActiveLook::Solid).flat());
+    // Keep selected tools distinct from a momentary press without filling every button with solid colour.
+    env.values.set(ActiveLook::Accent);
+    env.values.set(TextToggleLook::new(ActiveLook::Accent).flat());
     // Production's controls: check boxes and radio buttons a dark well whose mark alone shows the state, small filled
     // buttons, numbers written with their unit in the interface face, the filled dropdown triangle, a grey menu
     // highlight, the chosen entry of an open choice list filled with the accent (egui's selection) where a list's
@@ -484,10 +483,42 @@ fn saved_accepted(saved: &serde_json::Value) -> Accepted {
 /// An `isolated` app (one whose preferences are not persisted, such as a test harness's) keeps its
 /// selection in memory: it neither follows the suite folder nor writes its own theme picks there,
 /// where every other suite app on the machine would take them up.
-pub fn open_store(saved: &serde_json::Value, ctx: &egui::Context, isolated: bool) -> SuiteClient {
-    let options = StoreOptions::new(concat!("filmcraft ", env!("CARGO_PKG_VERSION"))).last_accepted(saved_accepted(saved));
+pub fn open_store(prefs: &AppearancePrefs, ctx: &egui::Context, isolated: bool) -> SuiteClient {
+    let saved = saved_accepted(&prefs.last_suite);
+    let options = StoreOptions::new(concat!("filmcraft ", env!("CARGO_PKG_VERSION"))).last_accepted(saved);
     let ctx = ctx.clone();
-    SuiteClient::new(SuiteWatch::open(&SuiteDir::resolve(isolated), options, move || ctx.request_repaint()))
+    let mut client = SuiteClient::new(SuiteWatch::open(&SuiteDir::resolve(isolated), options, move || ctx.request_repaint()));
+    if let Some(change) = initial_change(prefs, client.accepted()) {
+        client.change(change);
+    }
+    client
+}
+
+// App metadata in the opaque copy only. Accepted ignores it, so a suite write never carries it to other apps.
+const DARK_DEFAULT: &str = "photoMesaDarkDefault";
+
+/// Do this at open, before any user input. A later pick can supersede the queued change, including a
+/// deliberate return to System while the legacy preference still says Dark.
+fn initial_change(prefs: &AppearancePrefs, current: &Accepted) -> Option<SelectionChange> {
+    let copy = &prefs.last_suite;
+    if copy.get(DARK_DEFAULT).is_some() || prefs.appearance_mode != "dark" {
+        return None;
+    }
+    let inherited = copy.is_null();
+    let mismatch = saved_accepted(copy).suite.mode == Some(ModeChoice::System) && current.suite.mode != Some(ModeChoice::Light);
+    if !inherited && !mismatch {
+        return None;
+    }
+    if current.suite.is_empty() {
+        return Some(seed_change(prefs));
+    }
+    (current.suite.mode != Some(ModeChoice::Dark)).then(|| SelectionChange::mode(ModeChoice::Dark))
+}
+
+fn saved_copy(accepted: &Accepted) -> serde_json::Result<serde_json::Value> {
+    let mut value = serde_json::to_value(accepted)?;
+    value[DARK_DEFAULT] = true.into();
+    Ok(value)
 }
 
 /// Takes a change of the `appearanceMode` preference that came after the start (a script's `prefs.set`) to the
@@ -539,7 +570,20 @@ fn seed_change(prefs: &AppearancePrefs) -> SelectionChange {
 /// The root values `app`'s window installs each frame ([`root_env`] of the suite's accepted selection and the
 /// saved highlight), before its scale and library theme.
 pub fn app_root_env(app: &FilmcraftApp, system: &SystemState) -> RootEnv {
-    root_env(app.theme.accepted(), system, &app.session.prefs.appearance.highlight_color)
+    let pending;
+    let selection = if app.theme.is_pending() {
+        pending = Accepted { suite: app.theme.shown(), ..Accepted::default() };
+        &pending
+    } else {
+        app.theme.accepted()
+    };
+    let mut root = root_env(selection, system, &app.session.prefs.appearance.highlight_color);
+    if !matches!(root.theme_id().as_str(), STUDIO | PRO)
+        && let Some(theme) = app.theme.theme(root.theme_id())
+    {
+        root = root.library_theme(Arc::new(theme));
+    }
+    root
 }
 
 /// The suite selection of the default appearance prefs, motion following the system: what Settings ▸ Appearance's
@@ -554,10 +598,14 @@ pub(crate) fn default_selection() -> SelectionChange {
 /// from the old appearance prefs; the seed's acceptance then fills the saved copy, which ends the
 /// seeding. A failed seed is not sent again. Called once per frame, after the client is synced.
 pub fn save_accepted(app: &mut FilmcraftApp) {
+    // Wait for the worker to finish the initial read and any queued change before marking the copy.
+    if !app.theme.selection_read() || app.theme.is_pending() {
+        return;
+    }
     let accepted = app.theme.accepted();
     let appearance = &app.session.prefs.appearance;
-    if *accepted != saved_accepted(&appearance.last_suite) {
-        match serde_json::to_value(accepted) {
+    if *accepted != saved_accepted(&appearance.last_suite) || (!accepted.suite.is_empty() && appearance.last_suite.get(DARK_DEFAULT).is_none()) {
+        match saved_copy(accepted) {
             Ok(value) => app.session.prefs.appearance.last_suite = value,
             Err(e) => {
                 log::warn!("the suite theme selection could not be saved: {e}");
@@ -573,7 +621,7 @@ pub fn save_accepted(app: &mut FilmcraftApp) {
     }
     let client = &app.theme;
     let unseeded = appearance.last_suite.is_null() && accepted.suite.is_empty();
-    if unseeded && client.selection_read() && !client.is_pending() && client.failure().is_none() {
+    if unseeded && client.failure().is_none() {
         let change = seed_change(appearance);
         app.theme.change(change);
     }
@@ -851,14 +899,61 @@ mod tests {
 
     /// The tokens of `theme` in `mode` with FilmCraft's pins, resolved as the window resolves them.
     fn tokens(theme: &str, mode: Mode) -> craft::theme::Tokens {
-        use craft::theme::{AppId, Appearance, Contrast, TextSize, builtins, resolve};
+        use craft::theme::{AppId, Appearance, Contrast, TextSize, resolve_sized};
         let app = AppId::parse(APP_ID).expect("FilmCraft's app id has the id form");
-        let themes = builtins();
         let system = craft::ui::runtime::env::system_appearance(&egui::Context::default());
         let env = root_env(&chosen(theme, mode), &system, DEFAULT_HIGHLIGHT);
-        let def = themes.iter().find(|def| &def.id == env.theme_id()).unwrap_or_else(|| panic!("{theme} is a built-in theme"));
+        let def = editor_theme(env.theme_id()).expect("an editor theme");
         let appearance = Appearance { mode, contrast: Contrast::Standard, size: Size::Compact, text_size: TextSize::default(), reduced_motion: false };
-        resolve(def, appearance, Some(&app)).tokens
+        let resolved = resolve_sized(&def, appearance, Some(&app), &env.sizes);
+        assert!(resolved.warnings.is_empty(), "{theme} {mode:?}: {:?}", resolved.warnings);
+        resolved.tokens
+    }
+
+    #[test]
+    fn dark_default_respects_later_system_and_light_picks() {
+        let mut prefs = AppearancePrefs::default();
+        let mut inherited = chosen(PRO, Mode::Dark);
+        inherited.suite.mode = Some(ModeChoice::System);
+        let first = initial_change(&prefs, &inherited).expect("a new profile starts dark on a light OS");
+        assert_eq!(first.mode, Some(ModeChoice::Dark));
+        prefs.last_suite = serde_json::to_value(&inherited).unwrap();
+        let migrated = initial_change(&prefs, &inherited).expect("legacy dark with a saved System mode");
+        assert_eq!(migrated, SelectionChange::mode(ModeChoice::Dark), "density, theme and motion stay as chosen");
+        for mode in [ModeChoice::Dark, ModeChoice::Light, ModeChoice::System] {
+            inherited.suite.mode = Some(mode);
+            prefs.last_suite = saved_copy(&inherited).unwrap();
+            let reloaded = saved_accepted(&prefs.last_suite);
+            assert_eq!(reloaded, inherited);
+            assert!(initial_change(&prefs, &reloaded).is_none(), "must keep {mode:?} after restart");
+        }
+        prefs.last_suite = serde_json::to_value(&inherited).unwrap();
+        prefs.appearance_mode = "auto".into();
+        assert!(initial_change(&prefs, &inherited).is_none(), "an intentional legacy Auto is already consistent");
+    }
+
+    #[test]
+    fn editor_surfaces_and_text_keep_their_hierarchy() {
+        use craft::theme::{contrast_ratio, relative_luminance};
+        for (theme, mode) in [(STUDIO, Mode::Dark), (PRO, Mode::Dark), (PRO, Mode::Light)] {
+            let c = tokens(theme, mode).color;
+            let l = relative_luminance;
+            if mode == Mode::Dark {
+                assert!(l(c.surface.background) < l(c.surface.panel));
+                assert!(l(c.surface.sunken) < l(c.surface.panel));
+                assert!(l(c.surface.panel) < l(c.surface.raised));
+            }
+            for bg in [c.surface.panel, c.surface.chrome, c.surface.sunken, c.surface.raised, c.surface.control] {
+                for fg in [c.text.normal, c.text.muted, c.text.faint, c.accent.text] {
+                    assert!(contrast_ratio(fg, bg) >= 4.5, "{theme} {mode:?}: {fg:?} on {bg:?}");
+                }
+            }
+            for bg in [c.accent.solid, c.accent.hover, c.accent.pressed] {
+                assert!(contrast_ratio(c.text.on_accent, bg) >= 4.5);
+            }
+            assert!(contrast_ratio(c.line.focus, c.surface.panel) >= 3.0);
+            assert!(contrast_ratio(c.text.on_selected, c.state.selected) >= 4.5);
+        }
     }
 
     /// Production drew a guide being dragged out of a ruler or moved in the guides' own colour, in every

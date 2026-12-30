@@ -14,12 +14,10 @@ use serde_json::json;
 
 use crate::FilmcraftApp;
 
-/// A source card's picture is this many glyphs (the large thumbnail step) wide: production's cards were about 260
-/// points wide, the picture the card's roomy padding in from each side.
-const SOURCE_CARD_GLYPHS: f32 = 4.75;
+/// Source cards leave room for a translated description below the icon.
+const SOURCE_CARD_GLYPHS: f32 = 5.5;
 
-/// A source card's picture is this many glyphs high, its glyph at the top and the rest left open: production's cards
-/// stood the glyph at their top and the name well under it, about 150 points tall in all.
+/// Picture height in large thumbnail steps.
 const SOURCE_CARD_ROWS: f32 = 1.5;
 
 /// Shows the import sources.
@@ -50,11 +48,10 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
                 });
                 let source = keyed(&cards, |card| card.0);
                 // The start page scrolls; the grid takes its full height inside it.
-                // Production's source cards: flat, the glyph large in the accent at the top start, a glyph and a half of
-                // picture and under five glyphs wide inside the card's roomy padding (q842's start page, rows 1652 and 1777).
+                // Give each source its own card with a centred icon, title and description.
                 let grid = TileGrid::new(tl!("Import"))
                     .card()
-                    .card_text(CardText::Source)
+                    .card_text(CardText::PresetStrong)
                     .thumb_size(ThumbSize::Large)
                     .zoom(GridZoom::Fixed(f64::from(SOURCE_CARD_GLYPHS)))
                     .aspect(SOURCE_CARD_GLYPHS / SOURCE_CARD_ROWS)
