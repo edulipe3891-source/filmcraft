@@ -72,3 +72,4 @@ Efeito `motion_blur` (Blur & Sharpen), um por clipe. `crates/render/src/motion_b
 - Isolamento: pasta de trabalho vazia, regras de negação e sandbox do Windows. **Condição de entrega:** testes provando que leitura de arquivo pessoal e execução de comando falham. Sem isso, o provedor fica desativado.
 - Vigia de clique: feito localmente pelo `Registry`, sem captura de tela e sem gastar cota. As respostas de cada passo vêm prontas junto com o tutorial.
 - Assistir junto: a entrada headless documentada do `agy` só aceita texto. Testar se um MCP próprio pode devolver imagens; se não, enviar transcrição e descrição local, e informar a limitação.
+- `packaging/windows/leve.ps1`: roda compilações e testes sem atrapalhar quem usa o PC: área de trabalho própria e invisível, prioridade mínima, um terço do processador, e quase nada enquanto algo ocupa a tela inteira.
